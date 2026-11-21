@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useStructure, type PanelPdfJs, type ReadState } from './read.js';
 import type { StructurePanelValidator } from '../panel.js';
+import { PopupContainer } from './popups.js';
 import { plural, StructureView } from './view.js';
 
 export type Theme = 'system' | 'light' | 'dark';
@@ -16,9 +17,12 @@ interface PanelProps {
 
 export function EmbeddedPanel({ pdfjs, bytes, validator, theme }: PanelProps) {
   const state = useStructure(pdfjs, bytes);
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
   return (
-    <div className="tf tf-embedded" data-theme={theme}>
-      <StructureView state={state} hasBytes={bytes !== undefined} bytes={bytes} validator={validator} />
+    <div ref={setRoot} className="tf tf-embedded" data-theme={theme}>
+      <PopupContainer value={root}>
+        <StructureView state={state} hasBytes={bytes !== undefined} bytes={bytes} validator={validator} />
+      </PopupContainer>
     </div>
   );
 }
@@ -63,6 +67,7 @@ interface DevtoolsProps extends PanelProps {
  */
 export function Devtools({ pdfjs, bytes, validator, theme, buttonPosition, position, initialIsOpen }: DevtoolsProps) {
   const state = useStructure(pdfjs, bytes);
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(initialIsOpen);
   const [side, setSide] = useState(position);
   // Over the whole page, for room to read the page view; the side it was docked to is kept for the way back.
@@ -118,9 +123,10 @@ export function Devtools({ pdfjs, bytes, validator, theme, buttonPosition, posit
     resize(current + step);
   };
   const closeOnEscape = (event: KeyboardEvent<HTMLElement>) => {
-    // Escape in a filter with text clears the filter instead.
+    // Escape in a filter with text clears the filter instead. An Escape that closed a popup, such as a select's list,
+    // was handled there: the panel stays open.
     const target = event.target as HTMLInputElement;
-    if (event.key !== 'Escape' || (target.type === 'search' && target.value)) return;
+    if (event.key !== 'Escape' || event.defaultPrevented || (target.type === 'search' && target.value)) return;
     setOpen(false);
   };
 
@@ -149,24 +155,26 @@ export function Devtools({ pdfjs, bytes, validator, theme, buttonPosition, posit
     </div>
   );
   return (
-    <div className="tf" data-theme={theme}>
-      <button ref={toggle} type="button" className="tf-toggle" data-position={buttonPosition} hidden={open} aria-label={`Open the PDF tags panel: ${label}`} onClick={() => setOpen(true)}>
-        PDF tags <span className="tf-badge" data-tone={tone} aria-hidden="true">{text}</span>
-      </button>
-      <section ref={dock} className="tf-dock" data-side={side} data-full={full} hidden={!open} aria-label="PDF tags panel" tabIndex={-1} style={full || size === undefined ? undefined : { [axis]: size }} onKeyDown={closeOnEscape}>
-        <div
-          hidden={full}
-          className="tf-resize"
-          role="separator"
-          aria-orientation={axis === 'height' ? 'horizontal' : 'vertical'}
-          aria-label="Resize the panel"
-          aria-valuenow={size}
-          tabIndex={0}
-          onPointerDown={startResizing}
-          onKeyDown={resizeWithKeys}
-        />
-        <StructureView state={state} hasBytes={bytes !== undefined} bytes={bytes} validator={validator} active={open} tools={sidePicker} onClose={() => setOpen(false)} />
-      </section>
+    <div ref={setRoot} className="tf" data-theme={theme}>
+      <PopupContainer value={root}>
+        <button ref={toggle} type="button" className="tf-toggle" data-position={buttonPosition} hidden={open} aria-label={`Open the PDF tags panel: ${label}`} onClick={() => setOpen(true)}>
+          PDF tags <span className="tf-badge" data-tone={tone} aria-hidden="true">{text}</span>
+        </button>
+        <section ref={dock} className="tf-dock" data-side={side} data-full={full} hidden={!open} aria-label="PDF tags panel" tabIndex={-1} style={full || size === undefined ? undefined : { [axis]: size }} onKeyDown={closeOnEscape}>
+          <div
+            hidden={full}
+            className="tf-resize"
+            role="separator"
+            aria-orientation={axis === 'height' ? 'horizontal' : 'vertical'}
+            aria-label="Resize the panel"
+            aria-valuenow={size}
+            tabIndex={0}
+            onPointerDown={startResizing}
+            onKeyDown={resizeWithKeys}
+          />
+          <StructureView state={state} hasBytes={bytes !== undefined} bytes={bytes} validator={validator} active={open} tools={sidePicker} onClose={() => setOpen(false)} />
+        </section>
+      </PopupContainer>
     </div>
   );
 }

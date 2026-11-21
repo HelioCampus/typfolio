@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useId, useRef, useState, type DragEvent } from 'react';
 import { Link } from '@tanstack/react-router';
+import { createListCollection, Select } from '@ark-ui/react/select';
+import { Portal } from '@ark-ui/react/portal';
 import './styles.css';
 
 // The validator is not part of this bundle: it is served beside the site at /verapdf/ (tools/prepare-verapdf-demo.ts)
@@ -47,6 +49,77 @@ async function readManifest(): Promise<Manifest | undefined> {
   } catch {
     return undefined;
   }
+}
+
+/** An entry in the list of what to validate against. */
+interface Item { value: Choice; label: string }
+
+const declared: Item = { value: 'declared', label: 'What the file declares' };
+
+/** The standards in the list, under the family each belongs to (PDF/UA, PDF/A, WTPDF), in their order. */
+const families = order.reduce<{ family: string; items: Item[] }[]>((groups, id) => {
+  const family = /^(PDF\/UA|PDF\/A|WTPDF)\b/.exec(flavours[id])?.[1] ?? 'Other';
+  const item = { value: id, label: flavours[id] };
+  const last = groups.at(-1);
+  if (last?.family === family) last.items.push(item);
+  else groups.push({ family, items: [item] });
+  return groups;
+}, []);
+
+// The keys move through the list in this order, the order it is drawn in.
+const choices = createListCollection({ items: [declared, ...families.flatMap(({ items }) => items)] });
+
+function Option({ item, hint }: { item: Item; hint?: string }) {
+  const id = useId();
+  // Named by its text alone; the hint describes it.
+  const described = hint ? { 'aria-labelledby': `${id}text`, 'aria-describedby': `${id}hint` } : {};
+  return (
+    <Select.Item className="validate-option" item={item} {...described}>
+      <Select.ItemIndicator className="validate-option-check" />
+      <Select.ItemText id={`${id}text`}>{item.label}</Select.ItemText>
+      {hint ? <span id={`${id}hint`} className="validate-option-hint">{hint}</span> : null}
+    </Select.Item>
+  );
+}
+
+/**
+ * What to validate against: what the file declares, or one standard. Ark's select, as in the dev-tools panel, rather
+ * than the page's own: a native list looks different in each browser, and it cannot be styled.
+ */
+function FlavourSelect({ choice, onChoice }: { choice: Choice; onChoice: (choice: Choice) => void }) {
+  const label = useId();
+  return (
+    <Select.Root
+      className="validate-select"
+      collection={choices}
+      value={[choice]}
+      onValueChange={({ value: [value] }) => { if (value) onChoice(value as Choice); }}
+      ids={{ label }}
+      positioning={{ placement: 'bottom-start', gutter: 6 }}
+      lazyMount
+      unmountOnExit
+    >
+      <span id={label} hidden>What to validate against</span>
+      <Select.Trigger className="validate-select-button">
+        <Select.ValueText />
+        <span className="validate-select-arrow" aria-hidden="true" />
+      </Select.Trigger>
+      <Portal>
+        <Select.Positioner>
+          <Select.Content className="validate-select-list">
+            <Option item={declared} hint="The standards named in the file’s metadata" />
+            <div className="validate-select-separator" aria-hidden="true" />
+            {families.map(({ family, items }) => (
+              <Select.ItemGroup key={family}>
+                <Select.ItemGroupLabel className="validate-select-family">{family}</Select.ItemGroupLabel>
+                {items.map(item => <Option key={item.value} item={item} />)}
+              </Select.ItemGroup>
+            ))}
+          </Select.Content>
+        </Select.Positioner>
+      </Portal>
+    </Select.Root>
+  );
 }
 
 /** A command or a snippet with a button that copies it. */
@@ -203,16 +276,10 @@ export function ValidateWorkbench() {
     <div className="validate">
       <div className="card validate-card">
         <div className="validate-controls">
-          <label className="validate-choice">
+          <div className="validate-choice">
             Validate against
-            {/* The box draws the select's arrow itself: the native one differs from one browser to the next. */}
-            <span className="validate-choice-box">
-              <select value={choice} onChange={event => setChoice(event.target.value as Choice)} aria-label="What to validate against">
-                <option value="declared">What the file declares</option>
-                {order.map(id => <option key={id} value={id}>{flavours[id]}</option>)}
-              </select>
-            </span>
-          </label>
+            <FlavourSelect choice={choice} onChoice={setChoice} />
+          </div>
           <span className="validate-status" role="status">
             {status.state === 'starting' ? `Loading the validator${status.progress === undefined || !manifest ? '…' : `: ${Math.round(status.progress * 100)}% of ${megabytes(manifest.gzipBytes)}`}`
               : status.state === 'failed' ? `The validator could not be started: ${status.message}`

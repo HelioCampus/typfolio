@@ -28,6 +28,10 @@ export default defineConfig({
       external: ['@typfolio/core'],
       // Fully minified, keeping the licence comments of what is bundled (React's, and the code it carries).
       output: { minify: true, comments: { legal: true, annotation: false, jsdoc: false } },
+      // Ark marks its modules "use client", for frameworks that render on a server; in a bundle for the page it means nothing.
+      onwarn(warning, warn) {
+        if (warning.code !== 'MODULE_LEVEL_DIRECTIVE') warn(warning);
+      },
     },
   },
   plugins: [{

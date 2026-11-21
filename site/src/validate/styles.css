@@ -1,18 +1,32 @@
 .validate { display: grid; gap: 16px; }
 .validate-card { padding: 16px 18px; }
 .validate-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 12px; font-size: 14px; }
-.validate-choice { display: flex; align-items: center; gap: 10px; color: var(--muted); }
-.validate-choice-box { position: relative; display: inline-flex; }
-/* The arrow: two sides of a small square, turned. Clicks go through it to the select. */
-.validate-choice-box::after { content: ""; position: absolute; top: 50%; right: 14px; width: 6px; height: 6px; margin-top: -5px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg); transition: transform 0.2s ease; pointer-events: none; }
-.validate-choice-box:hover::after { border-color: var(--ink); }
+/* "Validate against" stays on one line; on a narrow screen the select goes under it. */
+.validate-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; color: var(--muted); white-space: nowrap; }
+/* What to validate against: Ark's select. Its list goes in the page's body, above the cards. */
+.validate-select { display: flex; min-width: 0; }
+.validate-select-button { display: inline-flex; align-items: center; gap: 16px; max-width: 100%; min-width: 0; height: 38px; margin: 0; padding: 0 15px 0 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--stage); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.validate-select-button > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.validate-select-button:hover { border-color: rgba(255, 255, 255, 0.25); }
+.validate-select-button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+/* The arrow: two sides of a small square, turned. */
+.validate-select-arrow { flex-shrink: 0; width: 6px; height: 6px; margin-top: -4px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg); transition: transform 0.2s ease; }
+.validate-select-button:hover .validate-select-arrow { border-color: var(--ink); }
 /* Half a turn while the list is open, so the arrow points up; the shift keeps it in the middle of the box. */
-.validate-choice-box:has(select:open)::after { transform: translateY(4px) rotate(225deg); }
-@media (prefers-reduced-motion: reduce) { .validate-choice-box::after { transition: none; } }
-.validate-controls select { appearance: none; -webkit-appearance: none; height: 38px; margin: 0; padding: 0 38px 0 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--stage); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-.validate-controls select:hover { border-color: rgba(255, 255, 255, 0.25); }
-.validate-controls select:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.validate-controls select option { background: var(--panel); color: var(--ink); font-weight: 400; }
+.validate-select-button[data-state="open"] .validate-select-arrow { transform: translateY(4px) rotate(225deg); }
+@media (prefers-reduced-motion: reduce) { .validate-select-arrow { transition: none; } }
+/* Ark sets the sizes on the list's positioner: the button's width, and the room between the button and the edge. */
+.validate-select-list { z-index: 20; box-sizing: border-box; min-width: var(--reference-width); max-height: var(--available-height); overflow: auto; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55); font-size: 14px; }
+/* Focus stays on the list, which points at the option the keys are on; the highlight shows which. */
+.validate-select-list:focus-visible { outline: none; }
+.validate-option { position: relative; padding: 6px 16px 6px 34px; border-radius: 6px; line-height: 20px; cursor: pointer; user-select: none; }
+.validate-option[data-highlighted] { background: rgba(255, 255, 255, 0.07); }
+.validate-option[data-state="checked"] { font-weight: 600; }
+/* A tick beside the standard chosen: the short and the long side of a turned box. */
+.validate-option-check { position: absolute; top: 11px; left: 15px; width: 5px; height: 9px; border-right: 2px solid var(--gold); border-bottom: 2px solid var(--gold); transform: rotate(45deg); }
+.validate-option-hint { display: block; color: var(--muted); font-size: 12px; font-weight: 400; line-height: 16px; }
+.validate-select-family { padding: 10px 16px 3px 34px; color: var(--muted); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+.validate-select-separator { height: 1px; margin: 6px 0; background: var(--line); }
 .validate-status { color: var(--muted); font-size: 13px; }
 .validate-drop { display: block; padding: 30px 16px; border: 2px dashed var(--line); border-radius: 12px; text-align: center; color: var(--muted); cursor: pointer; }
 .validate-drop strong { color: var(--ink); }

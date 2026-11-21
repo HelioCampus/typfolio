@@ -49,6 +49,7 @@
     "release": "changeset publish"
   },
   "devDependencies": {
+    "@ark-ui/react": "^5.40.0",
     "@changesets/cli": "3.0.3",
     "@chenglou/pretext": "^0.0.9",
     "@playwright/test": "^1.64.0",

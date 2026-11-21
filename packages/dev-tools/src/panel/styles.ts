@@ -122,46 +122,81 @@ button.tf-problem:hover { text-decoration: underline; }
 .tf-validation-results { flex: 1; min-height: 0; overflow: auto; }
 .tf-validation .tf-problems { max-height: none; overflow: visible; background: var(--tf-error-bg); color: var(--tf-error-fg); }
 .tf-choice { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.tf-choice-box { position: relative; display: inline-flex; min-width: 0; }
-/* The arrow: two sides of a small square, turned. Clicks go through it to the select. */
-.tf-choice-box::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  right: 10px;
+/* What to validate against: Ark's select. Its list goes in the panel's root, beside the dock, so it is above it. */
+.tf-flavour-root { display: flex; min-width: 0; }
+.tf-flavour {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 24px;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0 10px 0 9px;
+  border: 1px solid var(--tf-border);
+  border-radius: 5px;
+  background: var(--tf-bg-soft);
+  font-size: 12px;
+  line-height: 22px;
+}
+.tf-flavour > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tf-flavour:hover { border-color: var(--tf-muted); }
+/* The arrow: two sides of a small square, turned. */
+.tf-flavour-arrow {
+  flex-shrink: 0;
   width: 5px;
   height: 5px;
-  margin-top: -4px;
+  margin-top: -3px;
   border-right: 1.5px solid var(--tf-muted);
   border-bottom: 1.5px solid var(--tf-muted);
   transform: rotate(45deg);
   transition: transform 0.2s ease;
-  pointer-events: none;
 }
+.tf-flavour:hover .tf-flavour-arrow { border-color: var(--tf-fg); }
 /* Half a turn while the list is open, so the arrow points up; the shift keeps it in the middle of the box. */
-.tf-choice-box:has(select:open)::after { transform: translateY(3px) rotate(225deg); }
+.tf-flavour[data-state="open"] .tf-flavour-arrow { transform: translateY(3px) rotate(225deg); }
 @media (prefers-reduced-motion: reduce) {
-  .tf-choice-box::after { transition: none; }
+  .tf-flavour-arrow { transition: none; }
 }
-.tf select.tf-flavour {
-  appearance: none;
-  -webkit-appearance: none;
-  height: 24px;
-  max-width: 100%;
-  margin: 0;
-  padding: 0 26px 0 9px;
+/* Ark sets the sizes on the list's positioner: the button's width, and the room between the button and the edge. */
+.tf-flavour-list {
+  z-index: 100000;
+  box-sizing: border-box;
+  min-width: var(--reference-width);
+  max-height: var(--available-height);
+  overflow: auto;
+  padding: 4px;
   border: 1px solid var(--tf-border);
-  border-radius: 5px;
-  background: var(--tf-bg-soft);
-  color: var(--tf-fg);
-  font: inherit;
+  border-radius: 6px;
+  background: var(--tf-bg);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
   font-size: 12px;
-  line-height: 22px;
-  text-overflow: ellipsis;
-  cursor: pointer;
 }
-.tf select.tf-flavour:hover { border-color: var(--tf-muted); }
-.tf-choice-box:hover::after { border-color: var(--tf-fg); }
+.tf-flavour-option {
+  position: relative;
+  padding: 3px 12px 3px 24px;
+  border-radius: 4px;
+  line-height: 18px;
+  cursor: default;
+  user-select: none;
+}
+/* Focus stays on the list, which points at the option the keys are on; the highlight shows which. */
+.tf-flavour-list:focus-visible { outline: none; }
+.tf-flavour-option[data-highlighted] { background: var(--tf-selected); }
+/* A tick beside the standard chosen: the short and the long side of a turned box. */
+.tf-flavour-check {
+  position: absolute;
+  top: 7px;
+  left: 10px;
+  width: 4px;
+  height: 8px;
+  border-right: 1.5px solid var(--tf-accent);
+  border-bottom: 1.5px solid var(--tf-accent);
+  transform: rotate(45deg);
+}
+.tf-flavour-hint { display: block; color: var(--tf-muted); font-size: 11px; line-height: 15px; }
+.tf-flavour-family { padding: 6px 12px 2px 24px; color: var(--tf-muted); font-size: 11px; font-weight: 600; }
+.tf-flavour-separator { height: 1px; margin: 4px 0; background: var(--tf-border); }
 .tf-side.tf-validate { align-items: center; height: 24px; padding: 0 12px; border: 1px solid var(--tf-border); border-radius: 5px; color: var(--tf-fg); font-size: 12px; font-weight: 600; }
 .tf-side.tf-validate:hover:not(:disabled) { border-color: var(--tf-muted); }
 .tf-side.tf-validate:disabled { opacity: 0.5; cursor: default; }

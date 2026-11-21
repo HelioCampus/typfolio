@@ -32,7 +32,8 @@ test('the validate page validates dropped PDFs in the page: what they declare, o
 
   await page.goto(`${demo}/validate`);
   await expect(page.getByRole('status')).toContainText('Validator ready', { timeout: 120_000 });
-  await expect(page.getByRole('combobox', { name: 'What to validate against' })).toHaveValue('declared');
+  const choice = page.getByRole('combobox', { name: 'What to validate against' });
+  await expect(choice).toHaveText('What the file declares');
   // The binary came gzipped, under Cloudflare's 25 MiB limit for one file.
   expect(requests).toContain(`GET ${demo}/verapdf/verapdf.wasm.gz`);
 
@@ -49,8 +50,16 @@ test('the validate page validates dropped PDFs in the page: what they declare, o
   await expect(undeclared.getByText('NOT VALIDATED', { exact: true })).toBeVisible();
   await expect(undeclared.getByText(/declares no standard in its metadata/)).toBeVisible();
 
-  // A chosen standard validates both again; a failed rule opens to what was wrong and where.
-  await page.getByRole('combobox', { name: 'What to validate against' }).selectOption('ua2');
+  // A chosen standard validates both again; a failed rule opens to what was wrong and where. The standard is picked
+  // with the keys: the list opens on the choice, and two steps down is PDF/UA-2.
+  await choice.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('listbox')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('option', { name: 'PDF/UA-2', exact: true })).toHaveAttribute('data-highlighted', '');
+  await page.keyboard.press('Enter');
+  await expect(choice).toHaveText('PDF/UA-2');
   await expect(report.getByText('FAIL PDF/UA-2', { exact: true })).toBeVisible();
   await expect(undeclared.getByText('FAIL PDF/UA-2', { exact: true })).toBeVisible();
   const rule = report.locator('details').filter({ hasText: 'ISO 14289-2:2024, 5, test 2' });

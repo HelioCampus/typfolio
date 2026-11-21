@@ -1,6 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useId, useMemo, useState } from 'react';
+import { createListCollection, Select } from '@ark-ui/react/select';
+import { EnvironmentProvider } from '@ark-ui/react/environment';
+import { Portal } from '@ark-ui/react/portal';
 import type { StructurePanelValidator } from '../panel.js';
 import { pdfValidationFlavourIds, pdfValidationFlavours, type PdfValidationFlavour, type PdfValidationReport } from '../validation.js';
+import { PopupContainer } from './popups.js';
 
 /** What to validate against: one flavour, or whatever the file declares. */
 type Choice = PdfValidationFlavour | 'declared';
@@ -14,6 +18,91 @@ type Outcome =
 const describe = (error: unknown) => error instanceof Error ? error.message : String(error);
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 const name = (id: PdfValidationFlavour) => pdfValidationFlavours[id] ?? id;
+
+/** An entry in the list of what to validate against. */
+interface Item { value: Choice; label: string }
+
+const declared: Item = { value: 'declared', label: 'What the file declares' };
+
+/** The standards in the list, under the family each belongs to (PDF/UA, PDF/A, WTPDF), in their order. */
+const families = pdfValidationFlavourIds.reduce<{ family: string; items: Item[] }[]>((groups, id) => {
+  const family = /^(PDF\/UA|PDF\/A|WTPDF)\b/.exec(name(id))?.[1] ?? 'Other';
+  const item = { value: id, label: name(id) };
+  const last = groups.at(-1);
+  if (last?.family === family) last.items.push(item);
+  else groups.push({ family, items: [item] });
+  return groups;
+}, []);
+
+// The keys move through the list in this order, the order it is drawn in.
+const standards = createListCollection({ items: families.flatMap(({ items }) => items) });
+const withDeclared = createListCollection({ items: [declared, ...standards.items] });
+
+function Option({ item, hint }: { item: Item; hint?: string }) {
+  const id = useId();
+  // Named by its text alone; the hint describes it.
+  const described = hint ? { 'aria-labelledby': `${id}text`, 'aria-describedby': `${id}hint` } : {};
+  return (
+    <Select.Item className="tf-flavour-option" item={item} {...described}>
+      <Select.ItemIndicator className="tf-flavour-check" />
+      <Select.ItemText id={`${id}text`}>{item.label}</Select.ItemText>
+      {hint ? <span id={`${id}hint`} className="tf-flavour-hint">{hint}</span> : null}
+    </Select.Item>
+  );
+}
+
+/**
+ * What to validate against: what the file declares, when the validator can read that, or one standard. Ark's select
+ * rather than the page's own: a native list looks different in each browser, and it cannot be styled. Ark rather than
+ * Radix: Radix asks the page's document where focus is, and in the panel's shadow root that is the root's host, so its
+ * arrow keys only reach the first and the last standard.
+ */
+function FlavourPicker({ choice, onChoice, detects }: { choice: Choice; onChoice: (choice: Choice) => void; detects: boolean }) {
+  const container = useContext(PopupContainer);
+  const portal = useMemo(() => ({ current: container }), [container]);
+  const label = useId();
+  // Not until the panel's root is there: the list goes in it, and Ark looks for its parts, and for focus, in the
+  // root's shadow root rather than the page's document.
+  if (!container) return null;
+  return (
+    <EnvironmentProvider value={container.getRootNode()}>
+      <Select.Root
+        className="tf-flavour-root"
+        collection={detects ? withDeclared : standards}
+        value={[choice]}
+        onValueChange={({ value: [value] }) => { if (value) onChoice(value as Choice); }}
+        ids={{ label }}
+        positioning={{ placement: 'bottom-start', strategy: 'fixed', gutter: 4 }}
+        lazyMount
+        unmountOnExit
+      >
+        <span id={label} hidden>What to validate against</span>
+        <Select.Trigger className="tf-flavour">
+          <Select.ValueText />
+          <span className="tf-flavour-arrow" aria-hidden="true" />
+        </Select.Trigger>
+        <Portal container={portal}>
+          <Select.Positioner>
+            <Select.Content className="tf-flavour-list">
+              {detects ? (
+                <>
+                  <Option item={declared} hint="The standards named in the file’s metadata" />
+                  <div className="tf-flavour-separator" aria-hidden="true" />
+                </>
+              ) : null}
+              {families.map(({ family, items }) => (
+                <Select.ItemGroup key={family}>
+                  <Select.ItemGroupLabel className="tf-flavour-family">{family}</Select.ItemGroupLabel>
+                  {items.map(item => <Option key={item.value} item={item} />)}
+                </Select.ItemGroup>
+              ))}
+            </Select.Content>
+          </Select.Positioner>
+        </Portal>
+      </Select.Root>
+    </EnvironmentProvider>
+  );
+}
 
 /** What veraPDF logged while reading the file; a pass with messages means it validated what it could read. */
 function Logs({ report }: { report: PdfValidationReport }) {
@@ -115,16 +204,10 @@ export function Validation({ validator, bytes, active = true }: { validator: Str
   return (
     <section className="tf-validation" aria-label="veraPDF validation">
       <div className="tf-validation-bar">
-        <label className="tf-choice">
+        <div className="tf-choice">
           <span className="tf-title">veraPDF</span>
-          {/* The box draws the select's arrow itself: the native one differs from one browser to the next. */}
-          <span className="tf-choice-box">
-            <select className="tf-flavour" aria-label="What to validate against" value={choice} onChange={event => setChoice(event.target.value as Choice)}>
-              {detects ? <option value="declared">What the file declares</option> : null}
-              {pdfValidationFlavourIds.map(id => <option key={id} value={id}>{name(id)}</option>)}
-            </select>
-          </span>
-        </label>
+          <FlavourPicker choice={choice} onChoice={setChoice} detects={detects} />
+        </div>
         <button type="button" className="tf-side tf-validate" disabled={bytes === undefined || running} onClick={() => setAsked(previous => ({ choice, run: (previous?.run ?? 0) + 1 }))}>
           Validate
         </button>

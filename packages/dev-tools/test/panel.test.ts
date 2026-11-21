@@ -11,11 +11,23 @@ import type { PdfValidationReport } from '../dist/validate.js';
 const root = new URL('../../../', import.meta.url);
 const file = (path: string) => readFile(new URL(path, root));
 
-// The panel is the bundle a page gets, React and all, run in jsdom. React reads the DOM globals when it loads, so
-// they are set before the bundle is imported.
-const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://typfolio.test/' });
-Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, MutationObserver: dom.window.MutationObserver });
-Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator });
+// The panel is the bundle a page gets, React and all, run in jsdom. React and Ark read the DOM globals, so they are
+// set before the bundle is imported. CustomEvent is jsdom's in place of Node's: jsdom dispatches only its own events.
+// Ark waits for animation frames, which jsdom has only when it pretends to draw.
+const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://typfolio.test/', pretendToBeVisual: true });
+const { window } = dom;
+Object.assign(globalThis, {
+  window, document: window.document, MutationObserver: window.MutationObserver, getComputedStyle: window.getComputedStyle.bind(window),
+  requestAnimationFrame: window.requestAnimationFrame.bind(window), cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  Node: window.Node, Element: window.Element, HTMLElement: window.HTMLElement, HTMLFormElement: window.HTMLFormElement, DocumentFragment: window.DocumentFragment, CustomEvent: window.CustomEvent,
+});
+Object.defineProperty(globalThis, 'navigator', { configurable: true, value: window.navigator });
+// jsdom does not scroll: Ark's select scrolls its list to the option the keys move to, and back to the top as it closes.
+window.Element.prototype.scrollIntoView = () => {};
+window.Element.prototype.scrollTo = () => {};
+// Nor the observers Ark's list watches its button with, to stay beside it; jsdom lays nothing out, so they do nothing.
+class Unobserved { observe() {} unobserve() {} disconnect() {} takeRecords() { return []; } }
+Object.assign(globalThis, { ResizeObserver: Unobserved, IntersectionObserver: Unobserved });
 const { mountStructureDevtools, mountStructurePanel } = await import('../dist/panel.js');
 const pdfjs: StructurePanelPdfJs = await import('pdfjs-dist/legacy/build/pdf.mjs');
 configure({ asyncUtilTimeout: 5000 });
@@ -40,6 +52,33 @@ function target() {
   const shadow = () => element.querySelector('[data-typfolio-panel]')?.shadowRoot ?? undefined;
   const view = () => within(shadow()!.lastElementChild as HTMLElement);
   return { element, shadow, view };
+}
+
+type View = () => ReturnType<typeof within>;
+
+/** Opens a select's list, as the keyboard does, focus first, and gives queries over it. */
+async function openList(view: View, picker: HTMLElement) {
+  picker.focus();
+  fireEvent.keyDown(picker, { key: 'Enter' });
+  return within(await view().findByRole('listbox'));
+}
+
+/** What a screen reader calls each option of an open list, in order: the text its `aria-labelledby` names, or its own. */
+const optionNames = (list: ReturnType<typeof within>) => list.getAllByRole('option').map((option: HTMLElement) => {
+  const label = option.getAttribute('aria-labelledby');
+  return label ? (option.getRootNode() as ShadowRoot).getElementById(label)?.textContent : option.textContent;
+});
+
+/** The option an open list's keys are on: the one the list, which has the focus, points at. */
+function highlighted(view: View) {
+  const list = view().getByRole('listbox');
+  return (list.getRootNode() as ShadowRoot).getElementById(list.getAttribute('aria-activedescendant') ?? '')?.textContent;
+}
+
+/** Picks an option of a select, and waits for its list to close. */
+async function choose(view: View, picker: HTMLElement, name: string) {
+  fireEvent.click((await openList(view, picker)).getByRole('option', { name }));
+  await waitFor(() => assert.ok(view().queryByRole('listbox') === null, 'the list closes'));
 }
 
 /** pdf.js, counting the documents opened and freed. */
@@ -522,9 +561,19 @@ test('without a validator there is no veraPDF view; with one it is beside the ta
     // Nothing is validated until asked.
     assert.ok(region.getByText('Checks the file against the standard’s machine-checkable rules, with veraPDF.'));
     assert.equal(calls.length, 0);
-    const choice = region.getByRole('combobox', { name: 'What to validate against' }) as HTMLSelectElement;
-    assert.equal(choice.value, 'ua1');
-    assert.deepEqual([...choice.options].slice(0, 3).map(option => option.textContent), ['PDF/UA-1', 'PDF/UA-2', 'PDF/A-1a']);
+    const choice = region.getByRole('combobox', { name: 'What to validate against' });
+    assert.equal(choice.textContent, 'PDF/UA-1');
+    // The list opens in the panel's shadow root, the standards under their families, on the one chosen. Escape closes
+    // the list.
+    const list = await openList(view, choice);
+    assert.deepEqual(optionNames(list).slice(0, 3), ['PDF/UA-1', 'PDF/UA-2', 'PDF/A-1a']);
+    assert.deepEqual(list.getAllByRole('group').map(group => group.firstElementChild?.textContent), ['PDF/UA', 'PDF/A', 'WTPDF']);
+    const chosen = list.getByRole('option', { name: 'PDF/UA-1' });
+    assert.equal(chosen.getAttribute('aria-selected'), 'true');
+    await waitFor(() => assert.equal(highlighted(view), 'PDF/UA-1'));
+    fireEvent.keyDown(chosen, { key: 'Escape' });
+    await waitFor(() => assert.ok(view().queryByRole('listbox') === null, 'the list closes'));
+    assert.ok(view().getByRole('region', { name: 'veraPDF validation' }));
 
     fireEvent.click(region.getByRole('button', { name: 'Validate' }));
     await region.findByText('Passes veraPDF’s PDF/UA-1 rules (734 checks). That is a machine check: it does not show that the document is accessible.');
@@ -534,7 +583,8 @@ test('without a validator there is no veraPDF view; with one it is beside the ta
     assert.notEqual(calls[0]!.bytes, bytes);
     assert.deepEqual(calls[0]!.bytes, bytes);
 
-    fireEvent.change(choice, { target: { value: 'ua2' } });
+    await choose(view, choice, 'PDF/UA-2');
+    assert.equal(choice.textContent, 'PDF/UA-2');
     // Choosing a flavour does not validate; the verdict on show is still the one asked for.
     assert.equal(calls.length, 1);
     fireEvent.click(region.getByRole('button', { name: 'Validate' }));
@@ -554,6 +604,31 @@ test('without a validator there is no veraPDF view; with one it is beside the ta
   } finally {
     panel.unmount();
     without.unmount();
+  }
+});
+
+test('the veraPDF select moves with the arrow keys, Home, End and first letters, and Enter picks the option it is on', async () => {
+  const { element, shadow, view } = target();
+  const { validator } = scripted({ flavour: 'ua1', compliant: true, totalAssertions: 1, profile, failedRules: [] });
+  const panel = mountStructurePanel(element, { pdfjs, bytes: await withHeader(), validator });
+  try {
+    const region = within(await view().findByRole('region', { name: 'veraPDF validation' }));
+    const choice = region.getByRole('combobox', { name: 'What to validate against' });
+    await openList(view, choice);
+    await waitFor(() => assert.equal(highlighted(view), 'PDF/UA-1'));
+    // One option at a time, across the families; to either end; to the next standard that starts with a letter, the
+    // same letter again to the one after it.
+    const steps: [key: string, option: string][] = [['ArrowDown', 'PDF/UA-2'], ['ArrowDown', 'PDF/A-1a'], ['ArrowUp', 'PDF/UA-2'], ['End', 'WTPDF 1.0 Reuse'], ['Home', 'PDF/UA-1'], ['w', 'WTPDF 1.0 Accessibility'], ['w', 'WTPDF 1.0 Reuse']];
+    for (const [key, option] of steps) {
+      fireEvent.keyDown(view().getByRole('listbox'), { key });
+      await waitFor(() => assert.equal(highlighted(view), option, `${key} goes to ${option}`));
+    }
+    fireEvent.keyDown(view().getByRole('listbox'), { key: 'Enter' });
+    await waitFor(() => assert.ok(view().queryByRole('listbox') === null, 'the list closes'));
+    assert.equal(choice.textContent, 'WTPDF 1.0 Reuse');
+    await waitFor(() => assert.ok(shadow()!.activeElement === choice, 'the focus is back on the select'));
+  } finally {
+    panel.unmount();
   }
 });
 
@@ -617,9 +692,14 @@ test('a validator that reads what the file declares validates each PDF without b
   const panel = mountStructurePanel(element, { pdfjs, bytes, validator: { ...validator, detectFlavours: async pdf => { detected.push(pdf); return declared; } } });
   try {
     const region = within(await view().findByRole('region', { name: 'veraPDF validation' }));
-    const choice = region.getByRole('combobox', { name: 'What to validate against' }) as HTMLSelectElement;
-    assert.equal(choice.value, 'declared');
-    assert.deepEqual([...choice.options].slice(0, 2).map(option => option.textContent), ['What the file declares', 'PDF/UA-1']);
+    const choice = region.getByRole('combobox', { name: 'What to validate against' });
+    assert.equal(choice.textContent, 'What the file declares');
+    // Above the standards, with a line on what it means; the line is not part of its name.
+    const list = await openList(view, choice);
+    assert.deepEqual(optionNames(list).slice(0, 2), ['What the file declares', 'PDF/UA-1']);
+    assert.ok(within(list.getByRole('option', { name: 'What the file declares' })).getByText('The standards named in the file’s metadata'));
+    fireEvent.keyDown(list.getByRole('option', { name: 'What the file declares' }), { key: 'Escape' });
+    await waitFor(() => assert.ok(view().queryByRole('listbox') === null, 'the list closes'));
 
     // No button was used: the PDF says what to validate it against.
     await region.findByText('The PDF declares PDF/A-2a and PDF/UA-1.');
@@ -639,7 +719,7 @@ test('a validator that reads what the file declares validates each PDF without b
     assert.equal(region.queryByText(/^Passes veraPDF/), null);
 
     // A standard picked by hand is validated against when the button is used, whatever the file declares.
-    fireEvent.change(choice, { target: { value: 'ua2' } });
+    await choose(view, choice, 'PDF/UA-2');
     assert.equal(calls.length, 2);
     fireEvent.click(region.getByRole('button', { name: 'Validate' }));
     await waitFor(() => assert.equal(calls.length, 3));
@@ -663,8 +743,17 @@ test('the devtools panel does not validate while it is closed, and validates the
     assert.deepEqual([detected.length, calls.length], [0, 0]);
 
     fireEvent.click(view.getByRole('button', { name: 'Open the PDF tags panel: 1 problem' }));
-    await within(await view.findByRole('region', { name: 'veraPDF validation' })).findByText(/^Passes veraPDF’s PDF\/UA-1 rules \(5 checks\)/);
+    const region = within(await view.findByRole('region', { name: 'veraPDF validation' }));
+    await region.findByText(/^Passes veraPDF’s PDF\/UA-1 rules \(5 checks\)/);
     assert.deepEqual([detected.length, calls.length], [1, 1]);
+
+    // Escape in the select's list closes the list, and the panel stays open; Escape again closes the panel.
+    const list = await openList(() => view, region.getByRole('combobox', { name: 'What to validate against' }));
+    fireEvent.keyDown(list.getByRole('option', { name: 'What the file declares' }), { key: 'Escape' });
+    await waitFor(() => assert.ok(view.queryByRole('listbox') === null, 'the list closes'));
+    assert.ok(view.getByRole('region', { name: 'PDF tags panel' }));
+    fireEvent.keyDown(region.getByRole('combobox', { name: 'What to validate against' }), { key: 'Escape' });
+    await waitFor(() => assert.ok(view.queryByRole('region', { name: 'PDF tags panel' }) === null, 'the panel closes'));
   } finally {
     devtools.unmount();
   }
