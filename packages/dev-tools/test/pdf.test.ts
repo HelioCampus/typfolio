@@ -417,6 +417,24 @@ test('pdf.header-cell (a11y-extras, on by default) tags row headers as TH', asyn
   assert.deepEqual([(await roles('pdf.header-cell(scope: "row")')).TH, (await roles('pdf.header-cell(scope: "row")')).TD], [4, 2]);
 });
 
+test('the structure keeps the rows and columns a cell covers, and leaves them out for a cell that covers one', async () => {
+  const source = defineTemplate({ files: { 'main.typ': `#set document(title: "Scores")
+#set text(lang: "en")
+#table(columns: 3, table.header(table.cell(rowspan: 2)[Student], table.cell(colspan: 2)[Score], [Autumn], [Spring]), [Ada], [9], [8])` } })();
+  const { structure } = await inspectPdf((await compiler.compile(source, { pdf: { standards: ['ua-1'], creationTimestamp: timestamp } })).bytes);
+  const table = structure[0].elements[0].children.find(child => child.role === 'Table')!;
+  const cells = table.children.flatMap(row => row.role === 'TR' ? row.children : row.children.flatMap(inner => inner.children));
+  assert.deepEqual(cells.map(cell => [cell.role, cell.text, cell.rowSpan, cell.colSpan]), [
+    ['TH', 'Student', 2, undefined],
+    ['TH', 'Score', undefined, 2],
+    ['TH', 'Autumn', undefined, undefined],
+    ['TH', 'Spring', undefined, undefined],
+    ['TD', 'Ada', undefined, undefined],
+    ['TD', '9', undefined, undefined],
+    ['TD', '8', undefined, undefined],
+  ]);
+});
+
 test('the structure keeps a table\'s summary, header scopes, and the headers of each cell', async () => {
   const source = defineTemplate({ files: { 'main.typ': `#set document(title: "Scores")
 #set text(lang: "en")
