@@ -20,6 +20,9 @@ export interface PdfStructureElement {
   id?: string;
   /** A `TH` or `TD`'s `/Headers`: the `id` of each header cell that labels it. */
   headers?: string[];
+  /** A `TH` or `TD`'s `/RowSpan` and `/ColSpan`: the rows and columns it covers, when more than one. */
+  rowSpan?: number;
+  colSpan?: number;
   children: PdfStructureElement[];
 }
 
@@ -60,14 +63,104 @@ export interface PdfStructureSource {
 }
 
 // The part of pdf.js output read here.
-interface PdfJsStructNode { type?: string; id?: string; role?: string; alt?: string; lang?: string; bbox?: unknown; summary?: string; scope?: string; structId?: string; headers?: unknown; children?: PdfJsStructNode[] }
-interface PdfJsTextItem { str?: string; hasEOL?: boolean; type?: string; id?: string | null; tag?: string | null; transform?: number[]; width?: number; height?: number }
+interface PdfJsStructNode { type?: string; id?: string; role?: string; alt?: string; lang?: string; bbox?: unknown; summary?: string; scope?: string; structId?: string; headers?: unknown; rowSpan?: unknown; colSpan?: unknown; children?: PdfJsStructNode[] }
+interface PdfJsTextItem { str?: string; hasEOL?: boolean; type?: string; id?: string | null; tag?: string | null; transform?: number[]; width?: number; height?: number; fontName?: string }
+// More of a pdf.js page, read only when the text as drawn is collected, and only where the page has it.
+interface PdfJsDrawnPage {
+  getAnnotations?(): Promise<{ subtype?: string; rect?: unknown; url?: unknown; unsafeUrl?: unknown; dest?: unknown }[]>;
+  getOperatorList?(): Promise<{ fnArray: ArrayLike<number>; argsArray: ArrayLike<unknown> }>;
+}
 
 /** A rectangle on a page in PDF units, origin at the bottom left: `[left, bottom, right, top]`. */
 export type PdfRect = [number, number, number, number];
 
 /** Where each element's content is drawn on its page; an element without drawn content has no entry. */
 export type PdfElementBoxes = WeakMap<PdfStructureElement, PdfRect>;
+
+/**
+ * A piece of a page's text as pdf.js gives it: its text, where it is drawn, its font, and the marked-content section
+ * it is in. For the models of viewers that lay the text out from the glyphs rather than from the tags (Chrome's).
+ */
+export interface PdfTextPiece {
+  /** The id of the innermost marked-content section with an id; none for an artifact or for text outside the tags. */
+  id?: string;
+  text: string;
+  /** The baseline origin and the advance, in PDF units; `height` is the font size as drawn. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** The text's rotation in radians, counterclockwise; 0 for upright text. */
+  angle: number;
+  /** pdf.js's name for the font. */
+  font: string;
+  /** Whether a line ends after it. */
+  eol: boolean;
+}
+
+/**
+ * A kid of an element, in the tags' order: a child element, a marked-content section of its own content (by id), or
+ * an annotation it holds, such as a link's (by pdf.js's id for it).
+ */
+export type PdfKid = { element: PdfStructureElement } | { content: string } | { annotation: string };
+
+/**
+ * What a page draws besides its text pieces, read from pdf.js's operator list of the page (`readDrawn`): what the
+ * text pieces do not say and a viewer that lays the page out from its glyphs goes by.
+ */
+export interface PdfDrawn {
+  /** The marked-content sections an image is drawn in, on the page itself and not inside a form. */
+  images: Set<string>;
+  /**
+   * The marked-content sections with a space glyph drawn right before their first other glyph, each with the
+   * section that space is in (itself, the one before, or none): pdf.js's text does not tell a space glyph from a gap.
+   */
+  spaces: Map<string, string | undefined>;
+}
+
+/**
+ * A document as drawn, to collect while its pages are read: what the models of the viewers need besides the tags, as
+ * a viewer builds its tree from the two together.
+ */
+export interface PdfText {
+  /** Each page's text in drawing order, by page number. */
+  pieces: Map<number, PdfTextPiece[]>;
+  /** The marked-content sections that hold each element's own content (not its children's), in the element's order. */
+  content: WeakMap<PdfStructureElement, string[]>;
+  /** Each element's kids, in the tags' order. */
+  kids: WeakMap<PdfStructureElement, PdfKid[]>;
+  /** The elements with a `/BBox`, as a figure has. */
+  boxed: WeakSet<PdfStructureElement>;
+  /** Where each page's link annotations are, in the page's order, by page number. */
+  links: Map<number, PdfRect[]>;
+  /** What each page draws besides its text, by page number: there for the pages `readDrawn` has read, and no others. */
+  drawn: Map<number, PdfDrawn>;
+}
+
+/** An empty `PdfText` for `readDocument` to fill. */
+export const collectText = (): PdfText => ({ pieces: new Map(), content: new WeakMap(), kids: new WeakMap(), boxed: new WeakSet(), links: new Map(), drawn: new Map() });
+
+/** One page's part of `PdfText`, as `pageStructure` collects it: the document's `PdfText` and the page's number. */
+export interface PdfPageText {
+  text: PdfText;
+  page: number;
+}
+
+function toPiece({ str, transform, width, height, fontName, hasEOL }: PdfJsTextItem, id: string | undefined): PdfTextPiece | undefined {
+  if (!Array.isArray(transform) || transform.length < 6) return undefined;
+  const [a, b, , , x, y] = transform;
+  return {
+    ...(id !== undefined ? { id } : {}),
+    text: str ?? '',
+    x,
+    y,
+    width: typeof width === 'number' && Number.isFinite(width) ? width : 0,
+    height: typeof height === 'number' && Number.isFinite(height) ? height : 0,
+    angle: Math.atan2(b, a),
+    font: typeof fontName === 'string' ? fontName : '',
+    eol: hasEOL === true,
+  };
+}
 
 const union = (a: PdfRect | undefined, b: PdfRect | undefined): PdfRect | undefined =>
   !a ? b : !b ? a : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
@@ -97,7 +190,7 @@ export const headingLevel = (role: string): number | undefined => {
  * The text of each marked-content section that has an id, by id. Text goes to its innermost section with an id;
  * an artifact's text (a running header, a page number) goes to none, as a screen reader skips it.
  */
-function textByContentId(items: readonly PdfJsTextItem[], rects?: Map<string, PdfRect>): Map<string, string> {
+function textByContentId(items: readonly PdfJsTextItem[], rects?: Map<string, PdfRect>, pieces?: PdfTextPiece[]): Map<string, string> {
   const byId = new Map<string, string>();
   const open: (string | null)[] = [];
   for (const item of items) {
@@ -110,6 +203,8 @@ function textByContentId(items: readonly PdfJsTextItem[], rects?: Map<string, Pd
       if (id) byId.set(id, (byId.get(id) ?? '') + item.str + (item.hasEOL ? ' ' : ''));
       const rect = id && rects ? union(rects.get(id), textRect(item)) : undefined;
       if (id && rect) rects!.set(id, rect);
+      const piece = pieces && toPiece(item, id ?? undefined);
+      if (piece) pieces!.push(piece);
     }
   }
   return byId;
@@ -120,6 +215,7 @@ function textByContentId(items: readonly PdfJsTextItem[], rects?: Map<string, Pd
 const inlineRoles = new Set(['Span', 'Quote', 'Note', 'Reference', 'BibEntry', 'Code', 'Link', 'Annot', 'Ruby', 'RB', 'RT', 'RP', 'Warichu', 'WT', 'WP', 'Em', 'Strong', 'Sub']);
 
 const isElement = (node: PdfJsStructNode): boolean => typeof node.role === 'string';
+const isSpan = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 1;
 
 /** Where an element is drawn, to collect while its page is read: the text positions by content id, and the boxes. */
 interface Placement { rects: Map<string, PdfRect>; boxes: PdfElementBoxes }
@@ -132,20 +228,25 @@ function ownBox(bbox: unknown): PdfRect | undefined {
   return (left === 0 && bottom === 0) || !(right > left) || !(top > bottom) ? undefined : [left, bottom, right, top];
 }
 
-function toElement(node: PdfJsStructNode, textById: Map<string, string>, placement?: Placement): { element: PdfStructureElement; raw: string; box?: PdfRect } {
+function toElement(node: PdfJsStructNode, textById: Map<string, string>, placement?: Placement, text?: PdfText): { element: PdfStructureElement; raw: string; box?: PdfRect } {
   const children: PdfStructureElement[] = [];
+  const content: string[] = [];
+  const kids: PdfKid[] = [];
   let raw = '';
   let box = placement ? ownBox(node.bbox) : undefined;
   for (const child of node.children ?? []) {
     if (isElement(child)) {
-      const built = toElement(child, textById, placement);
+      const built = toElement(child, textById, placement, text);
       children.push(built.element);
+      kids.push({ element: built.element });
       raw += inlineRoles.has(built.element.role) ? built.raw : ` ${built.raw} `;
       box = union(box, built.box);
     } else if (child.type === 'content' && typeof child.id === 'string') {
       raw += textById.get(child.id) ?? '';
       box = union(box, placement?.rects.get(child.id));
-    }
+      content.push(child.id);
+      kids.push({ content: child.id });
+    } else if (child.type === 'annotation' && typeof child.id === 'string') kids.push({ annotation: child.id });
   }
   const element: PdfStructureElement = {
       role: node.role as string,
@@ -156,20 +257,114 @@ function toElement(node: PdfJsStructNode, textById: Map<string, string>, placeme
       ...(node.scope === 'Row' || node.scope === 'Column' || node.scope === 'Both' ? { scope: node.scope } : {}),
       ...(typeof node.structId === 'string' ? { id: node.structId } : {}),
       ...(Array.isArray(node.headers) ? { headers: node.headers.filter((id): id is string => typeof id === 'string') } : {}),
+      ...(isSpan(node.rowSpan) ? { rowSpan: node.rowSpan } : {}),
+      ...(isSpan(node.colSpan) ? { colSpan: node.colSpan } : {}),
       children,
   };
   if (box) placement!.boxes.set(element, box);
+  if (text) {
+    if (content.length > 0) text.content.set(element, content);
+    text.kids.set(element, kids);
+    if (Array.isArray(node.bbox)) text.boxed.add(element);
+  }
   return { element, raw, box };
 }
 
-/** A page's part of the structure tree; null when the page has none. With `boxes`, also where each element is drawn. */
-export async function pageStructure(page: Awaited<ReturnType<PdfStructureSource['getPage']>>, boxes?: PdfElementBoxes): Promise<PdfStructureElement[] | null> {
+const isRect = (value: unknown): value is PdfRect => Array.isArray(value) && value.length === 4 && value.every(each => typeof each === 'number' && Number.isFinite(each));
+
+/** Where a page's link annotations are: the ones that lead somewhere, as a viewer makes links of those only. */
+async function pageLinks(page: PdfJsDrawnPage): Promise<PdfRect[]> {
+  if (typeof page.getAnnotations !== 'function') return [];
+  const links: PdfRect[] = [];
+  for (const { subtype, rect, url, unsafeUrl, dest } of await page.getAnnotations()) {
+    if (subtype !== 'Link' || !isRect(rect) || !(url || unsafeUrl || dest)) continue;
+    links.push([Math.min(rect[0], rect[2]), Math.min(rect[1], rect[3]), Math.max(rect[0], rect[2]), Math.max(rect[1], rect[3])]);
+  }
+  return links;
+}
+
+/** What a page draws besides the text pieces, from pdf.js's operator list. `prefix` is what pdf.js puts before a section's number in the ids of the page's content. */
+async function pageDrawn(page: PdfJsDrawnPage, prefix: string, ops: Readonly<Record<string, number>>): Promise<PdfDrawn | undefined> {
+  if (typeof page.getOperatorList !== 'function') return undefined;
+  const { fnArray, argsArray } = await page.getOperatorList();
+  const images = new Set<string>();
+  const spaces = new Map<string, string | undefined>();
+  const paintsImage = new Set(Object.entries(ops).filter(([name]) => /^paint.*Image/.test(name)).map(([, code]) => code));
+  // As `textByContentId`: content belongs to its innermost section with an id, and an artifact's to none.
+  const open: (string | null)[] = [];
+  let forms = 0;
+  // The section of the first space glyph since the last other glyph, when there is one; and the sections begun.
+  let space: { id: string | undefined } | undefined;
+  const begun = new Set<string>();
+  for (let index = 0; index < fnArray.length; index += 1) {
+    const code = fnArray[index];
+    const args = argsArray[index] as unknown[] | null;
+    if (code === ops.beginMarkedContentProps || code === ops.beginMarkedContent) {
+      const number = code === ops.beginMarkedContentProps ? args?.[1] : undefined;
+      const tag = typeof args?.[0] === 'string' ? args[0] : (args?.[0] as { name?: string } | undefined)?.name;
+      open.push(typeof number === 'number' ? `${prefix}${number}` : tag === 'Artifact' ? null : open.at(-1) ?? null);
+    } else if (code === ops.endMarkedContent) open.pop();
+    else if (code === ops.paintFormXObjectBegin) forms += 1;
+    else if (code === ops.paintFormXObjectEnd) forms -= 1;
+    else if (paintsImage.has(code)) {
+      const id = open.at(-1);
+      if (id && forms === 0) images.add(id);
+    } else if (code === ops.showText || code === ops.showSpacedText) {
+      if (!Array.isArray(args?.[0])) continue;
+      const id = open.at(-1) ?? undefined;
+      for (const glyph of args[0] as unknown[]) {
+        const unicode = (glyph as { unicode?: unknown } | null)?.unicode;
+        if (typeof unicode !== 'string') continue;
+        if (/^\s+$/u.test(unicode)) space ??= { id };
+        else {
+          if (id !== undefined && !begun.has(id)) {
+            begun.add(id);
+            if (space) spaces.set(id, space.id);
+          }
+          space = undefined;
+        }
+      }
+    }
+  }
+  return { images, spaces };
+}
+
+/**
+ * Reads what a page draws besides its text into `text.drawn`, from pdf.js's operator list of the page, and resolves to
+ * it. `page` is one of the pages `readDocument` read from `document` with `text`; `ops` is pdf.js's `OPS`, the numbers
+ * of its drawing operators. Not read with the tags, because it costs: pdf.js decodes every image of the page for it.
+ * Resolves to nothing, and leaves `text` as it is, for a page that is not pdf.js's own.
+ */
+export async function readDrawn(document: PdfStructureSource, { page, elements }: PdfStructurePage, text: PdfText, ops: Readonly<Record<string, number>>): Promise<PdfDrawn | undefined> {
+  const known = text.drawn.get(page);
+  if (known) return known;
+  // pdf.js names a section by the page's reference and the section's number, `p12R_mc3`: any of the page's tells the rest.
+  let id: string | undefined;
+  eachElement([{ page, elements }], element => { id ??= text.content.get(element)?.[0]; });
+  const drawn = id === undefined
+    ? { images: new Set<string>(), spaces: new Map<string, string | undefined>() }
+    : await pageDrawn(await document.getPage(page) as PdfJsDrawnPage, id.replace(/\d+$/, ''), ops);
+  if (drawn) text.drawn.set(page, drawn);
+  return drawn;
+}
+
+/**
+ * A page's part of the structure tree; null when the page has none. With `boxes`, also where each element is drawn;
+ * with `collect`, also the page as drawn, into its `PdfText`.
+ */
+export async function pageStructure(page: Awaited<ReturnType<PdfStructureSource['getPage']>>, boxes?: PdfElementBoxes, collect?: PdfPageText): Promise<PdfStructureElement[] | null> {
   const tree = await page.getStructTree() as PdfJsStructNode | null;
   if (!tree) return null;
   const { items } = await page.getTextContent({ includeMarkedContent: true });
   const placement = boxes && { rects: new Map<string, PdfRect>(), boxes };
-  const textById = textByContentId(items as PdfJsTextItem[], placement?.rects);
-  return (tree.children ?? []).filter(isElement).map(child => toElement(child, textById, placement).element);
+  const pieces: PdfTextPiece[] | undefined = collect && [];
+  const textById = textByContentId(items as PdfJsTextItem[], placement?.rects, pieces);
+  if (collect && pieces) {
+    const { text, page: number } = collect;
+    text.pieces.set(number, pieces);
+    text.links.set(number, await pageLinks(page as PdfJsDrawnPage));
+  }
+  return (tree.children ?? []).filter(isElement).map(child => toElement(child, textById, placement, collect?.text).element);
 }
 
 /** Calls `visit` on every element of every page, parents before children, in reading order. */
@@ -190,13 +385,14 @@ export function readStructure(document: PdfStructureSource): Promise<PdfStructur
   return readPages(document);
 }
 
-async function readPages(document: PdfStructureSource, boxes?: PdfElementBoxes): Promise<PdfStructurePage[]> {
+async function readPages(document: PdfStructureSource, boxes?: PdfElementBoxes, text?: PdfText): Promise<PdfStructurePage[]> {
   if (!document || typeof document.getPage !== 'function' || !Number.isSafeInteger(document.numPages)) {
     throw new TypstPdfError('INVALID_REQUEST', 'readStructure takes a pdf.js document (PDFDocumentProxy)');
   }
   const pages: PdfStructurePage[] = [];
   for (let page = 1; page <= document.numPages; page += 1) {
-    pages.push({ page, elements: await pageStructure(await document.getPage(page), boxes) ?? [] });
+    pages.push({ page, elements: await pageStructure(await document.getPage(page), boxes, text && { text, page }) ?? [] });
+    if (text && !text.pieces.has(page)) text.pieces.set(page, []);
   }
   return pages;
 }
@@ -277,11 +473,13 @@ export function structureWarnings(pages: readonly PdfStructurePage[]): PdfStruct
 
 /**
  * A pdf.js document's pages and their warnings: one `untagged` warning when it is not tagged, else the
- * `structureWarnings` of its pages. What `checkStructure` reports, and what the panel shows.
+ * `structureWarnings` of its pages. What `checkStructure` reports, and what the panel shows. With `boxes`, also
+ * where each element is drawn; with `text` (from `collectText`), also the document as drawn, for the models of the
+ * viewers.
  */
-export async function readDocument(document: PdfStructureSource & { getMarkInfo(): Promise<PdfMarkInfo> }, boxes?: PdfElementBoxes): Promise<{ tagged: boolean; pages: PdfStructurePage[]; warnings: PdfStructureWarning[] }> {
+export async function readDocument(document: PdfStructureSource & { getMarkInfo(): Promise<PdfMarkInfo> }, boxes?: PdfElementBoxes, text?: PdfText): Promise<{ tagged: boolean; pages: PdfStructurePage[]; warnings: PdfStructureWarning[] }> {
   const tagged = isMarked(await document.getMarkInfo());
-  const pages = await readPages(document, boxes);
+  const pages = await readPages(document, boxes, text);
   const warnings: PdfStructureWarning[] = tagged
     ? structureWarnings(pages)
     : [{ kind: 'untagged', message: 'The PDF is not tagged, so a screen reader gets its text with no headings, tables or figures.' }];

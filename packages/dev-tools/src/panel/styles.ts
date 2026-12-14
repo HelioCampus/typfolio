@@ -237,6 +237,47 @@ button.tf-problem:hover { text-decoration: underline; }
 .tf-row[data-hovered="true"] { background: var(--tf-hover); }
 .tf-side.tf-page-toggle { padding: 3px 8px; font-size: 11px; cursor: pointer; }
 .tf-tree { overflow: auto; padding: 4px 0 12px; }
+.tf-readers { display: flex; flex-direction: column; min-height: 0; font-size: 12px; container-type: inline-size; }
+.tf-readers-lead { padding: 6px 10px; border-bottom: 1px solid var(--tf-border); color: var(--tf-muted); }
+/* The two viewers, each scrolling on its own: one under the other, or side by side where there is room. */
+.tf-readers-viewers { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.tf-reader { flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; padding-bottom: 12px; }
+.tf-reader + .tf-reader { border-top: 1px solid var(--tf-border); }
+@container (min-width: 640px) {
+  .tf-readers-viewers { flex-direction: row; }
+  .tf-reader + .tf-reader { border-top: 0; border-left: 1px solid var(--tf-border); }
+}
+.tf-reader-name { position: sticky; top: 0; z-index: 1; padding: 6px 10px 4px; background: var(--tf-bg); font-size: 12px; font-weight: 600; }
+.tf-outline { padding: 0 4px; }
+.tf-outline ul { padding-left: 16px; }
+/* A line is shown whole, on as many lines as it takes. */
+.tf-outline .tf-row { align-items: flex-start; }
+.tf-outline .tf-select { display: block; padding: 3px 8px; line-height: 18px; }
+.tf-outline span.tf-select { cursor: default; }
+.tf-outline .tf-text { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+.tf-outline .tf-details { margin-left: 12px; }
+.tf-reader > .tf-details { margin: 6px 10px 0; }
+.tf-readers-stray { display: contents; }
+.tf-readers-pick { display: inline; padding: 0; border: 0; background: none; color: var(--tf-accent); text-decoration: underline; }
+.tf-reader .tf-banner { border-bottom: 0; }
+.tf-reader-name .tf-reading { margin-left: 8px; font-weight: 400; }
+.tf-readers-table { padding-bottom: 4px; }
+.tf-grid-scroll { padding: 4px 8px 6px; overflow-x: auto; }
+.tf-grid { border-collapse: collapse; }
+.tf-grid th, .tf-grid td { padding: 0; border: 1px solid var(--tf-border); font-weight: 400; text-align: left; vertical-align: top; }
+.tf-grid th { background: var(--tf-bg-soft); }
+.tf-grid-cell { display: block; width: 100%; min-width: 72px; min-height: 24px; padding: 3px 8px 4px; border: 0; background: none; text-align: left; }
+.tf-grid-role { display: block; color: var(--tf-muted); font-size: 10px; letter-spacing: 0.03em; text-transform: uppercase; }
+.tf-grid th .tf-grid-text { font-weight: 600; }
+.tf-grid [data-hovered="true"] { background: var(--tf-hover); }
+.tf-grid [data-labels="true"] { background: var(--tf-warn-bg); color: var(--tf-warn-fg); }
+.tf-grid [data-labels="true"] .tf-grid-role { color: inherit; }
+.tf-grid [data-selected="true"] { background: var(--tf-selected); box-shadow: inset 0 0 0 2px var(--tf-accent); }
+.tf-readers-cell { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 2px 10px 0; padding: 6px 10px; border-left: 2px solid var(--tf-accent); border-radius: 0 4px 4px 0; background: var(--tf-bg-soft); }
+.tf-readers-cell dt { color: var(--tf-muted); }
+.tf-readers-cell dd { overflow-wrap: anywhere; }
+.tf-readers-notes { margin: 8px 10px 0; }
+.tf-readers-notes li { margin-top: 4px; padding: 6px 8px; border-radius: 4px; background: var(--tf-role); }
 .tf-page-title {
   position: sticky;
   top: -4px;

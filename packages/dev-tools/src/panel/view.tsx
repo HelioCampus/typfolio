@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { headingLevel, type PdfStructureElement, type PdfStructureWarning, type PdfStructureWarningKind } from '../structure.js';
 import { PageView } from './page.js';
+import { ReadersView } from './readers.js';
 import type { ReadState } from './read.js';
 import { ancestors, filterTree, indexPages, type TreeIndex, type TreeNode } from './tree.js';
 import { Validation } from './validation.js';
@@ -142,10 +143,10 @@ function Details({ node, index, warnings }: { node: TreeNode; index: TreeIndex; 
   );
 }
 
-type Pane = 'tree' | 'page' | 'verapdf';
+type Pane = 'tree' | 'readers' | 'page' | 'verapdf';
 // The share of the panel each view starts with.
-const startShares: Record<Pane, number> = { tree: 5, page: 4, verapdf: 4 };
-const paneNames: Record<Pane, string> = { tree: 'tags', page: 'page', verapdf: 'veraPDF findings' };
+const startShares: Record<Pane, number> = { tree: 5, readers: 4, page: 4, verapdf: 4 };
+const paneNames: Record<Pane, string> = { tree: 'tags', readers: 'readers view', page: 'page', verapdf: 'veraPDF findings' };
 // The least a view is dragged down to, in pixels, and the step of an arrow key as a part of the two views' size.
 const minPane = 60;
 const keyStep = 0.05;
@@ -182,6 +183,8 @@ export function StructureView({ state, hasBytes, bytes, validator, active = true
   const [revealed, setRevealed] = useState(0);
   // The page view: whether it shows, its page, and the tag the pointer is on, in the tree or on the page.
   const [showPage, setShowPage] = useState(true);
+  // The page as two viewers present it: off until asked for, as it reads what the page draws, images and all.
+  const [showReaders, setShowReaders] = useState(false);
   const [page, setPage] = useState(1);
   const [hovered, setHovered] = useState<string>();
   const tree = useRef<HTMLDivElement>(null);
@@ -391,6 +394,9 @@ export function StructureView({ state, hasBytes, bytes, validator, active = true
           />
         ) : null}
         {read?.tagged ? (
+          <button type="button" className="tf-side tf-page-toggle" aria-pressed={showReaders} title="Show how Firefox’s and Chrome’s PDF viewers present each page to a screen reader" onClick={() => setShowReaders(shown => !shown)}>Readers</button>
+        ) : null}
+        {read?.tagged ? (
           <button type="button" className="tf-side tf-page-toggle" aria-pressed={showPage} title="Show the page beside the tags" onClick={() => setShowPage(shown => !shown)}>Page</button>
         ) : null}
         {/* The filter pushes the panel's own controls to the far end; without it, this does. */}
@@ -443,7 +449,13 @@ export function StructureView({ state, hasBytes, bytes, validator, active = true
             </div>
             </div>
           ) : null}
-          {tagged && showPage ? divider('tree', 'page') : null}
+          {tagged && showReaders ? divider('tree', 'readers') : null}
+          {tagged && showReaders ? (
+            <div {...pane('readers')}>
+              <ReadersView read={read} index={index} page={shownPage} selected={selected} hovered={hovered} onPage={setPage} onHover={at => setHovered(at?.path)} onPick={reveal} />
+            </div>
+          ) : null}
+          {tagged && showPage ? divider(showReaders ? 'readers' : 'tree', 'page') : null}
           {tagged && showPage ? (
             <div {...pane('page')}>
             <PageView
@@ -459,7 +471,7 @@ export function StructureView({ state, hasBytes, bytes, validator, active = true
             </div>
           ) : null}
           {/* veraPDF's findings: beside the tags and the page, or alone for a PDF whose tags cannot be shown. */}
-          {tagged && validator ? divider(showPage ? 'page' : 'tree', 'verapdf') : null}
+          {tagged && validator ? divider(showPage ? 'page' : showReaders ? 'readers' : 'tree', 'verapdf') : null}
           {validator ? (
             <div {...pane('verapdf')}>
               <Validation validator={validator} bytes={bytes} active={active} />
