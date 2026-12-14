@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { StructurePanelPdfJs as PanelPdfJs } from '../panel.js';
-import { readDocument, type PdfElementBoxes, type PdfMarkInfo, type PdfStructurePage, type PdfStructureSource, type PdfStructureWarning } from '../structure.js';
+import { collectText, readDocument, type PdfElementBoxes, type PdfMarkInfo, type PdfStructurePage, type PdfStructureSource, type PdfStructureWarning, type PdfText } from '../structure.js';
 
 export type { PanelPdfJs };
 
@@ -10,6 +10,10 @@ export interface Read {
   warnings: PdfStructureWarning[];
   /** Where each element is drawn on its page. */
   boxes: PdfElementBoxes;
+  /** The document as drawn: what the models of the viewers need besides the tags. */
+  text: PdfText;
+  /** pdf.js's `OPS`, when the page gave a pdf.js that has it: what the Readers view reads a page's drawing with. */
+  ops?: Readonly<Record<string, number>>;
   /** The pdf.js document, open while this is the PDF to show, for the page view to draw from. */
   document: PdfStructureSource;
 }
@@ -48,8 +52,9 @@ export function useStructure(pdfjs: PanelPdfJs, bytes: Uint8Array | undefined): 
         task = pdfjs.getDocument({ data: bytes.slice(), verbosity: 0, isEvalSupported: false, disableFontFace: true, useSystemFonts: false });
         const document = await task.promise;
         const boxes: PdfElementBoxes = new WeakMap();
-        const read = await readDocument(document as PdfStructureSource & { getMarkInfo(): Promise<PdfMarkInfo> }, boxes);
-        if (current) setState({ read: { ...read, boxes, document }, reading: false });
+        const text: PdfText = collectText();
+        const read = await readDocument(document as PdfStructureSource & { getMarkInfo(): Promise<PdfMarkInfo> }, boxes, text);
+        if (current) setState({ read: { ...read, boxes, text, document, ...(typeof pdfjs.OPS === 'object' && pdfjs.OPS !== null ? { ops: pdfjs.OPS } : {}) }, reading: false });
       } catch (error) {
         if (current) setState({ reading: false, error });
         destroy();

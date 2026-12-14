@@ -20,6 +20,11 @@ export interface StructurePanelPdfJs {
     promise: Promise<PdfStructureSource & { getMarkInfo(): Promise<unknown> }>;
     destroy(): Promise<void>;
   };
+  /**
+   * pdf.js's numbers for its drawing operators, as the module has them. With it the Readers view reads what the page
+   * it shows draws, which Chrome's viewer goes by; without it that view takes a figure without text to be an image.
+   */
+  readonly OPS?: Readonly<Record<string, number>>;
 }
 
 /**

@@ -410,6 +410,212 @@ test('a table shows its summary, a header cell its scope, and a cell the headers
   }
 });
 
+test('the Readers view shows a table as Firefox\'s viewer presents it: each cell\'s role and the headers the viewer attaches', async () => {
+  const { element, view } = target();
+  const bytes = await compileSource(`= Results
+#pdf.table-summary(summary: "Scores by student and term", table(columns: 3,
+  table.header[Student][Autumn][Spring],
+  pdf.header-cell(scope: "row")[Ada], [90], [85],
+  pdf.header-cell(scope: "row")[Grace], [70], [65]))`, { standards: ['ua-1'] });
+  const panel = mountStructurePanel(element, { pdfjs, bytes });
+  try {
+    // Off until asked for.
+    const toggle = await view().findByRole('button', { name: 'Readers' });
+    assert.equal(toggle.getAttribute('aria-pressed'), 'false');
+    assert.equal(view().queryByRole('region', { name: /as Firefox.s viewer presents it/ }), null);
+    fireEvent.click(toggle);
+    const readers = () => within(view().getByRole('region', { name: /as Firefox.s viewer presents it/ }));
+    // The page's table is shown without a selection, with its summary as the description.
+    await waitFor(() => assert.ok(readers().getByText(/^3 rows · 3 columns · description: Scores by student and term$/)));
+    assert.equal(readers().getAllByRole('columnheader').length, 3);
+    assert.deepEqual(readers().getAllByRole('rowheader').map((cell: HTMLElement) => cell.textContent), ['Row headerAda', 'Row headerGrace']);
+
+    // A cell under a row header names two headers; the viewer adds the row header's own.
+    fireEvent.click(readers().getByRole('button', { name: /^Cell\s*65$/ }));
+    const cell = () => within(readers().getByLabelText('Selected cell'));
+    await waitFor(() => assert.ok(cell().getByText('Cell, row 3, column 3')));
+    assert.ok(cell().getByText('Spring, Grace'), 'what the PDF names');
+    assert.ok(cell().getByText('Spring, Grace, Student'), 'what the viewer attaches');
+    assert.ok(readers().getByText(/adds a header.s own headers/));
+    // The cell is selected in the tags too.
+    assert.ok(view().getByRole('complementary', { name: 'Selected tag' }));
+
+    fireEvent.click(toggle);
+    await waitFor(() => assert.equal(toggle.getAttribute('aria-pressed'), 'false'));
+    assert.equal(view().queryByRole('region', { name: /as Firefox.s viewer presents it/ }), null);
+  } finally {
+    panel.unmount();
+  }
+});
+
+test('the Readers view shows Chrome\'s tagged mode under Firefox: every TH a row header, the header row run together, nothing from /Headers or the summary', async () => {
+  const { element, view } = target();
+  const bytes = await compileSource(`= Results
+#pdf.table-summary(summary: "Scores by student and term", table(columns: 3,
+  table.header[Student][Autumn][Spring],
+  pdf.header-cell(scope: "row")[Ada], [90], [85],
+  pdf.header-cell(scope: "row")[Grace], [70], [65]))`, { standards: ['ua-1'] });
+  const panel = mountStructurePanel(element, { pdfjs, bytes });
+  try {
+    fireEvent.click(await view().findByRole('button', { name: 'Readers' }));
+    const firefox = () => within(view().getByRole('region', { name: /as Firefox.s viewer presents it/ }));
+    const chrome = () => within(view().getByRole('region', { name: /as Chrome.s viewer presents it/ }));
+    // The header cells sit close together, so their text runs into the first: one row header where Firefox has three column headers.
+    await waitFor(() => assert.ok(chrome().getByText(/^3 rows · 3 columns$/)));
+    // The lead says which Chrome this is.
+    assert.ok(view().getByText(/behind the PdfTags flag of chrome:\/\/flags and off by default; Chrome.s default mode ignores the tags/));
+    assert.equal(chrome().queryAllByRole('columnheader').length, 0);
+    assert.deepEqual(chrome().getAllByRole('rowheader').map((cell: HTMLElement) => cell.textContent), ['Row headerStudent Autumn Spring', 'Row headerAda', 'Row headerGrace']);
+    assert.ok(chrome().getByText(/“Autumn” and “Spring” ran into “Student”/));
+    assert.ok(chrome().getByText(/Every TH is a row header to Chrome/));
+    assert.ok(chrome().getByText('Chrome reads no /Headers: no cell is linked to its headers.'));
+    assert.ok(chrome().getByText('Chrome reads no /Summary: the table has no description.'));
+
+    // A data cell keeps its place; the headers the PDF names are listed as not read.
+    fireEvent.click(firefox().getByRole('button', { name: /^Cell\s*65$/ }));
+    const cell = () => within(chrome().getByLabelText('Selected cell'));
+    await waitFor(() => assert.ok(cell().getByText('Cell, row 3, column 3')));
+    assert.ok(cell().getByText('Spring, Grace: not read, as Chrome ignores /Headers'));
+    // A header cell that ran into another is not in the tree; the one it ran into holds its text.
+    fireEvent.click(firefox().getByRole('button', { name: /^Column header\s*Spring$/ }));
+    await waitFor(() => assert.ok(cell().getByText('Not in the tree: its text ran into “Student”')));
+    fireEvent.click(firefox().getByRole('button', { name: /^Column header\s*Student$/ }));
+    await waitFor(() => assert.ok(cell().getByText('Row header, row 1, column 1')));
+    assert.ok(cell().getByText('Autumn, Spring'));
+  } finally {
+    panel.unmount();
+  }
+});
+
+test('the Readers view shows what a link does in Chrome\'s tagged mode: the cell after a link is read on with the link', async () => {
+  const { element, view } = target();
+  const bytes = await compileSource('= Links\n#table(columns: 2, [#link("https://example.com")[First]], [Second], [Third], [Fourth])', { standards: ['ua-1'] });
+  const panel = mountStructurePanel(element, { pdfjs, bytes });
+  try {
+    fireEvent.click(await view().findByRole('button', { name: 'Readers' }));
+    const firefox = () => within(view().getByRole('region', { name: /as Firefox.s viewer presents it/ }));
+    const chrome = () => within(view().getByRole('region', { name: /as Chrome.s viewer presents it/ }));
+    // Chrome cuts the run where the link ends, and the next run starts on the gap between the cells, which is in no
+    // tag: it is read on with the link. The second row runs together as any row whose cells sit close does.
+    await waitFor(() => assert.ok(chrome().getByText(/^2 rows · 1 column · 2 rows · 2 columns in the tags$/)));
+    assert.deepEqual(chrome().getAllByRole('cell').map((cell: HTMLElement) => cell.textContent), ['CellFirst Second', 'CellThird Fourth']);
+    assert.ok(chrome().getByText('“Second” ran into “First”: Chrome reads on past the end of a link, and the cells that lost their text are gone.'));
+    assert.ok(chrome().getByText('“Fourth” ran into “Third”: Chrome reads text that sits close together as one cell, and the cells that lost theirs are gone.'));
+    // Firefox has the four cells.
+    assert.equal(firefox().getAllByRole('cell').length, 4);
+  } finally {
+    panel.unmount();
+  }
+});
+
+const termReport = `= Term report
+Scores for the *autumn* term. See #link("https://example.com")[the method].#footnote[Scores are out of ten.]
+
+== Students
+- Ada, year 2
+
+#figure(image("/assets/chart.svg", width: 120pt, alt: "A blue bar."), caption: [Completed outcomes])`;
+const compileTermReport = async () => (await compiler.compile(defineTemplate({ files: { 'main.typ': levels + termReport } })(), {
+  assets: { 'assets/chart.svg': await file('fixtures/basic/chart.svg') },
+  pdf: { standards: ['ua-1'] },
+})).bytes;
+
+test('the Readers view shows the whole page as each viewer presents it, and what each makes of the selected tag', async () => {
+  const { element, view } = target();
+  const panel = mountStructurePanel(element, { pdfjs, bytes: await compileTermReport() });
+  try {
+    fireEvent.click(await view().findByRole('button', { name: 'Readers' }));
+    const firefox = () => within(view().getByRole('region', { name: /as Firefox.s viewer presents it/ }));
+    const chrome = () => within(view().getByRole('region', { name: /as Chrome.s viewer presents it/ }));
+    // Firefox's viewer has the tags as they are: the headings with their level, the link, the list, the figure as an image.
+    await waitFor(() => assert.ok(firefox().getByRole('button', { name: 'Heading Term report level 1' })));
+    assert.ok(firefox().getByRole('button', { name: 'Link the method' }));
+    assert.ok(firefox().getByRole('button', { name: 'Heading Students level 2' }));
+    assert.ok(firefox().getByRole('button', { name: 'List item • Ada, year 2' }));
+    assert.ok(firefox().getByText('A blue bar.'), 'the figure\'s image, named by the alt text');
+    assert.ok(firefox().getByText('“Figure 1: Completed outcomes” (Caption) reads as plain text: it is not right under a Table or a Figure.'));
+
+    // Chrome, once what the page draws is read: the heading after the footnote's number is read on with the number and
+    // is gone, and so is the figure, which is drawn as paths.
+    await waitFor(() => assert.ok(chrome().getByText('“A blue bar.” (Figure) is gone from the tree, alt text and all: it is drawn as paths, and Chrome keeps only images.')));
+    assert.equal(chrome().queryByText(/was not read/), null);
+    assert.ok(chrome().getByRole('button', { name: 'Heading Term report' }), 'a heading has no level');
+    assert.equal(chrome().queryByRole('button', { name: /^Heading Students/ }), null);
+    assert.ok(chrome().getByRole('button', { name: 'Text 1 Students' }));
+    assert.ok(chrome().getByRole('button', { name: 'List marker • Ada, year 2' }));
+    assert.equal(chrome().queryByText('A blue bar.'), null);
+    assert.ok(chrome().getByText('“Students” (H2, gone from the tree) is read with “1”: Chrome reads on past the end of a link.'));
+    assert.ok(chrome().getByText('A list item’s first line is read as its marker’s text (Lbl); its body (LBody) keeps only the lines after it.'));
+    assert.ok(chrome().getByText('Chrome gives headings no level: H1 to H6 read alike.'));
+
+    // The heading selected in the tags: each viewer says what it makes of it, and Chrome where its text went.
+    fireEvent.click(view().getByRole('button', { name: /^H2\s*Students/ }));
+    const inFirefox = () => within(firefox().getByLabelText('The selected tag in Firefox’s viewer'));
+    const inChrome = () => within(chrome().getByLabelText('The selected tag in Chrome’s viewer'));
+    await waitFor(() => assert.ok(inFirefox().getByText('Presented as: Heading, level 2')));
+    assert.ok(inChrome().getByText('Not in the tree: its text is read with another tag'));
+    assert.ok(inChrome().getByText(/after the link before it ends/));
+    assert.equal(firefox().getByRole('button', { name: 'Heading Students level 2' }).getAttribute('aria-current'), 'true');
+    // The tag its text is read with opens from there, and is marked in both viewers.
+    fireEvent.click(inChrome().getByRole('button', { name: '“1”' }));
+    await waitFor(() => assert.equal(chrome().getByRole('button', { name: 'Text 1 Students' }).getAttribute('aria-current'), 'true'));
+    assert.ok(within(view().getByRole('complementary', { name: 'Selected tag' })).getByText(/Lbl › Link › Span$/));
+    // A tag without a role of its own in Firefox's viewer reads as part of what holds it.
+    assert.ok(inFirefox().getByText('No element of its own: the viewer gives this Span no role, and what it holds reads as part of the link it is in'));
+
+    // A line of a viewer's tree selects its tag.
+    fireEvent.click(firefox().getByRole('button', { name: 'Link the method' }));
+    await waitFor(() => assert.ok(within(view().getByRole('complementary', { name: 'Selected tag' })).getByText(/P › Link$/)));
+    assert.ok(inChrome().getByText('Presented as: Link'));
+  } finally {
+    panel.unmount();
+  }
+});
+
+test('the Readers view says so when what the page draws cannot be read, and takes a figure for an image', async () => {
+  // A pdf.js without its `OPS`, as an object of the page's own that forwards to pdf.js may be.
+  const { pdfjs: bare } = counted();
+  const { element, view } = target();
+  const panel = mountStructurePanel(element, { pdfjs: bare, bytes: await compileTermReport() });
+  try {
+    fireEvent.click(await view().findByRole('button', { name: 'Readers' }));
+    const chrome = () => within(view().getByRole('region', { name: /as Chrome.s viewer presents it/ }));
+    await waitFor(() => assert.ok(chrome().getByText(/What the page draws besides its text was not read, so a figure without text is taken to be an image/)));
+    assert.ok(chrome().getByRole('button', { name: 'Figure A blue bar.' }));
+    assert.equal(chrome().queryByText(/gone from the tree, alt text and all/), null);
+  } finally {
+    panel.unmount();
+  }
+});
+
+test('the Readers view shows one page at a time, and follows the selection and the page view', async () => {
+  const { element, view } = target();
+  const bytes = await compileSource('= First\nOpening words.\n#pagebreak()\n= Second\nClosing words.');
+  const panel = mountStructurePanel(element, { pdfjs, bytes });
+  try {
+    fireEvent.click(await view().findByRole('button', { name: 'Readers' }));
+    const readers = () => within(view().getByRole('region', { name: 'Readers' }));
+    const firefox = () => within(view().getByRole('region', { name: /as Firefox.s viewer presents it/ }));
+    const chrome = () => within(view().getByRole('region', { name: /as Chrome.s viewer presents it/ }));
+    await waitFor(() => assert.ok(readers().getByText('Page 1 of 2')));
+    assert.ok(firefox().getByRole('button', { name: 'Heading First level 1' }));
+    assert.equal(firefox().queryByRole('button', { name: /Heading Second/ }), null);
+    assert.ok(chrome().getByRole('button', { name: 'Paragraph Opening words.' }));
+
+    fireEvent.click(readers().getByRole('button', { name: 'Next page' }));
+    await waitFor(() => assert.ok(firefox().getByRole('button', { name: 'Heading Second level 1' })));
+    assert.ok(chrome().getByRole('button', { name: 'Paragraph Closing words.' }));
+    assert.ok(within(view().getByRole('region', { name: 'Page' })).getByText('Page 2 of 2'), 'the page view is on the same page');
+
+    // A tag of the first page selected in the tags brings its page back.
+    fireEvent.click(view().getByRole('button', { name: /^P\s*Opening words\./ }));
+    await waitFor(() => assert.ok(readers().getByText('Page 1 of 2')));
+    assert.equal(firefox().getByRole('button', { name: 'Paragraph Opening words.' }).getAttribute('aria-current'), 'true');
+  } finally {
+    panel.unmount();
+  }
+});
+
 test('the page view marks the selected tag where it is drawn, follows the selection to its page, and can be hidden', async () => {
   const { element, shadow, view } = target();
   const bytes = await compileSource('= First\nOpening words.\n#pagebreak()\n= Second\n#table(columns: 2, table.header([Name], [Score]), [Ada], [90])');
