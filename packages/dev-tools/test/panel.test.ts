@@ -410,6 +410,57 @@ test('a table shows its summary, a header cell its scope, and a cell the headers
   }
 });
 
+test('the Readers tab is off until pressed and off again on a second press, says what the view is, and the view links to the article', async () => {
+  const { element, view } = target();
+  const bytes = await compileSource('= Results\n#table(columns: 2, table.header[Name][Score], [Ada], [90])', { standards: ['ua-1'] });
+  const panel = mountStructurePanel(element, { pdfjs, bytes });
+  try {
+    const tab = await view().findByRole('button', { name: 'Readers' });
+    const region = () => view().queryByRole('region', { name: 'Readers' });
+    assert.equal(tab.getAttribute('aria-pressed'), 'false');
+    assert.ok(region() === null);
+
+    // The question mark's hint is the tab's description, shown or not. It shows on the question mark and Escape puts it away.
+    const hint = view().getByRole('tooltip', { hidden: true });
+    assert.equal(tab.getAttribute('aria-describedby'), hint.id);
+    assert.equal(hint.textContent, 'How Firefox’s and Chrome’s PDF viewers present each page to a screen reader.');
+    assert.ok(view().queryByRole('tooltip') === null);
+    fireEvent.pointerOver(within(tab).getByText('?'));
+    assert.ok(await view().findByRole('tooltip') === hint);
+    assert.equal(fireEvent.keyDown(tab, { key: 'Escape' }), false, 'the Escape that puts the hint away goes no further');
+    await waitFor(() => assert.ok(view().queryByRole('tooltip') === null));
+    // Leaving the tab puts it away too, and so does the press.
+    fireEvent.pointerOver(within(tab).getByText('?'));
+    assert.ok(await view().findByRole('tooltip') === hint);
+    fireEvent.pointerOut(tab);
+    await waitFor(() => assert.ok(view().queryByRole('tooltip') === null));
+    fireEvent.pointerOver(within(tab).getByText('?'));
+    assert.ok(await view().findByRole('tooltip') === hint);
+
+    fireEvent.click(tab);
+    await waitFor(() => assert.equal(tab.getAttribute('aria-pressed'), 'true'));
+    assert.ok(view().queryByRole('tooltip') === null);
+    // The explanation heads the view, and ends in a link to the article, which opens apart from the page.
+    const lead = region()!.firstElementChild as HTMLElement;
+    // Why it matters, what the view is, that there are gaps, then the article.
+    assert.match(lead.textContent!, /^Valid tags can still be read wrong: .+ Below is what Firefox’s viewer and Chrome’s tagged mode .+ Expect gaps: .+ Read why: PDF accessibility is missing the part HTML settled years ago\.$/);
+    const article = within(lead).getByRole('link', { name: 'PDF accessibility is missing the part HTML settled years ago' });
+    assert.equal(article.getAttribute('href'), 'https://kerematam.com/posts/between-pdf-tags-and-speech/');
+    assert.equal(article.getAttribute('target'), '_blank');
+    assert.equal(article.getAttribute('rel'), 'noopener noreferrer');
+    // The tags stay beside it, and nothing offers to hide them.
+    assert.ok(view().getAllByText('Results').length > 0);
+    assert.deepEqual(view().getAllByRole('button', { pressed: true }).map((button: HTMLElement) => button.textContent), ['Readers?', 'Page']);
+
+    fireEvent.click(tab);
+    await waitFor(() => assert.equal(tab.getAttribute('aria-pressed'), 'false'));
+    assert.ok(region() === null);
+  } finally {
+    panel.unmount();
+    element.remove();
+  }
+});
+
 test('the Readers view shows a table as Firefox\'s viewer presents it: each cell\'s role and the headers the viewer attaches', async () => {
   const { element, view } = target();
   const bytes = await compileSource(`= Results
@@ -463,7 +514,7 @@ test('the Readers view shows Chrome\'s tagged mode under Firefox: every TH a row
     // The header cells sit close together, so their text runs into the first: one row header where Firefox has three column headers.
     await waitFor(() => assert.ok(chrome().getByText(/^3 rows · 3 columns$/)));
     // The lead says which Chrome this is.
-    assert.ok(view().getByText(/behind the PdfTags flag of chrome:\/\/flags and off by default; Chrome.s default mode ignores the tags/));
+    assert.ok(view().getByText(/Chrome.s tagged mode build from this page, modelled, not read from a browser\. .+ Chrome reads tags only behind its PdfTags flag, off by default/));
     assert.equal(chrome().queryAllByRole('columnheader').length, 0);
     assert.deepEqual(chrome().getAllByRole('rowheader').map((cell: HTMLElement) => cell.textContent), ['Row headerStudent Autumn Spring', 'Row headerAda', 'Row headerGrace']);
     assert.ok(chrome().getByText(/“Autumn” and “Spring” ran into “Student”/));

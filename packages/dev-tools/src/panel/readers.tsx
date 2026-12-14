@@ -5,6 +5,13 @@ import { chromeNotes, chromePage, chromeTable, type ChromeCell, type ChromeNode,
 import type { Read } from './read.js';
 import { ancestors, type TreeIndex, type TreeNode } from './tree.js';
 
+// The article on why a developer needs this view: what stands between a PDF's tags and a screen reader. The view's
+// explanation ends in a link to it.
+const article = {
+  title: 'PDF accessibility is missing the part HTML settled years ago',
+  url: 'https://kerematam.com/posts/between-pdf-tags-and-speech/',
+};
+
 // What each viewer calls a node, in plain words: ARIA's roles, which Firefox's viewer gives, then Chrome's own.
 const roleNames: Record<string, string> = {
   article: 'Article', blockquote: 'Block quote', caption: 'Caption', cell: 'Cell', code: 'Code', columnheader: 'Column header', emphasis: 'Emphasis',
@@ -405,8 +412,12 @@ export function ReadersView({ read, index, page, selected, hovered, onPage, onHo
   return (
     <section ref={root} className="tf-readers" aria-label="Readers">
       <p className="tf-readers-lead">
-        {'How two PDF viewers present this page to a screen reader: models of how each maps the tags, not readings of a browser. '
-          + 'Chrome’s is its tagged mode, behind the PdfTags flag of chrome://flags and off by default; Chrome’s default mode ignores the tags and makes paragraphs of the text.'}
+        {'Valid tags can still be read wrong: a screen reader gets what the PDF viewer builds from them. '
+          + 'Below is what Firefox’s viewer and Chrome’s tagged mode build from this page, modelled, not read from a browser. '
+          + 'Expect gaps: both drop or change some of what you tagged, and Chrome reads tags only behind its PdfTags flag, off by default. '
+          + 'Read why: '}
+        <a href={article.url} target="_blank" rel="noopener noreferrer">{article.title}</a>
+        .
       </p>
       {pages > 1 ? (
         <div className="tf-page-bar">
