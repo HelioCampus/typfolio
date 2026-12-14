@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { headingLevel, type PdfStructureElement, type PdfStructureWarning, type PdfStructureWarningKind } from '../structure.js';
 import { PageView } from './page.js';
 import { ReadersView } from './readers.js';
@@ -140,6 +140,64 @@ function Details({ node, index, warnings }: { node: TreeNode; index: TreeIndex; 
       </dl>
       {warnings.map((warning, index) => <p key={index} className="tf-problem-note">{warning.message}</p>)}
     </>
+  );
+}
+
+const readersHint = 'How Firefox’s and Chrome’s PDF viewers present each page to a screen reader.';
+
+/** Whether an element has the focus the keyboard gives, which shows a focus ring; a click's focus does not count. */
+function hasKeyboardFocus(element: Element): boolean {
+  try {
+    return element.matches(':focus-visible');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The Readers tab: a toggle, off until pressed, with a question mark that says what the view is. The hint shows while
+ * the pointer is on the question mark, and stays while it is on the tab or the hint; it also shows while the tab has
+ * the keyboard's focus. Escape, a click and leaving put it away. Shown or not, it is the tab's description, so a
+ * screen reader reads it with the tab.
+ */
+function ReadersTab({ pressed, onToggle }: { pressed: boolean; onToggle: () => void }) {
+  const id = useId();
+  const [hinting, setHinting] = useState(false);
+  const [shift, setShift] = useState(0);
+  const hint = useRef<HTMLSpanElement>(null);
+  const hide = () => { setHinting(false); setShift(0); };
+  // The hint opens centred under the tab; this moves it sideways as far as it takes to stay inside the panel.
+  useLayoutEffect(() => {
+    const box = hint.current?.getBoundingClientRect();
+    const panel = hint.current?.closest('.tf-panel')?.getBoundingClientRect();
+    if (!hinting || !box || !panel) return;
+    const edge = 8;
+    setShift(Math.max(0, panel.left + edge - box.left) - Math.max(0, box.right - (panel.right - edge)));
+  }, [hinting]);
+  return (
+    <span className="tf-tab" onPointerLeave={hide}>
+      <button
+        type="button"
+        className="tf-side tf-page-toggle"
+        aria-pressed={pressed}
+        aria-describedby={id}
+        onClick={() => { hide(); onToggle(); }}
+        onFocus={event => { if (hasKeyboardFocus(event.currentTarget)) setHinting(true); }}
+        onBlur={hide}
+        onKeyDown={event => {
+          // Escape puts the hint away and goes no further: the devtools panel stays open.
+          if (event.key !== 'Escape' || !hinting) return;
+          event.preventDefault();
+          hide();
+        }}
+      >
+        Readers
+        <span className="tf-hint-mark" aria-hidden="true" onPointerEnter={() => setHinting(true)}>?</span>
+      </button>
+      <span ref={hint} className="tf-hint" hidden={!hinting} style={{ transform: `translateX(calc(-50% + ${shift}px))` }}>
+        <span id={id} role="tooltip" className="tf-hint-text">{readersHint}</span>
+      </span>
+    </span>
   );
 }
 
@@ -394,7 +452,7 @@ export function StructureView({ state, hasBytes, bytes, validator, active = true
           />
         ) : null}
         {read?.tagged ? (
-          <button type="button" className="tf-side tf-page-toggle" aria-pressed={showReaders} title="Show how Firefox’s and Chrome’s PDF viewers present each page to a screen reader" onClick={() => setShowReaders(shown => !shown)}>Readers</button>
+          <ReadersTab pressed={showReaders} onToggle={() => setShowReaders(shown => !shown)} />
         ) : null}
         {read?.tagged ? (
           <button type="button" className="tf-side tf-page-toggle" aria-pressed={showPage} title="Show the page beside the tags" onClick={() => setShowPage(shown => !shown)}>Page</button>

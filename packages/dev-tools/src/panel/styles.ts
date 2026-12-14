@@ -235,10 +235,44 @@ button.tf-problem:hover { text-decoration: underline; }
 .tf-box[data-kind="selected"] { border: 1.5px solid #2f5bd3; background: rgba(47, 91, 211, 0.16); }
 .tf-box[data-kind="hovered"] { border: 1.5px dashed #c2410c; background: rgba(194, 65, 12, 0.10); }
 .tf-row[data-hovered="true"] { background: var(--tf-hover); }
-.tf-side.tf-page-toggle { padding: 3px 8px; font-size: 11px; cursor: pointer; }
+.tf-side.tf-page-toggle { align-items: center; padding: 3px 8px; font-size: 11px; cursor: pointer; }
+/* The Readers tab's question mark, and the hint it shows under the tab: no wider than the panel has room for. */
+.tf-tab { position: relative; display: flex; }
+.tf-hint-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  margin-left: 5px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: help;
+}
+/* Its top padding bridges the gap to the tab, so the pointer can cross onto the hint without losing it. */
+.tf-hint { position: absolute; top: 100%; left: 50%; z-index: 10; width: max-content; max-width: min(260px, calc(100cqw - 16px)); padding-top: 6px; }
+.tf-hint[hidden] { display: none; }
+/* Docked to a side the panel is narrow: the filter gives up the width the question mark takes, so the bar keeps to two lines. */
+@container (max-width: 560px) {
+  .tf-filter { width: 176px; }
+}
+.tf-hint-text {
+  display: block;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: var(--tf-fg);
+  color: var(--tf-bg);
+  font-size: 12px;
+  line-height: 1.4;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
 .tf-tree { overflow: auto; padding: 4px 0 12px; }
 .tf-readers { display: flex; flex-direction: column; min-height: 0; font-size: 12px; container-type: inline-size; }
 .tf-readers-lead { padding: 6px 10px; border-bottom: 1px solid var(--tf-border); color: var(--tf-muted); }
+.tf-readers-lead a { color: var(--tf-accent); }
 /* The two viewers, each scrolling on its own: one under the other, or side by side where there is room. */
 .tf-readers-viewers { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .tf-reader { flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; padding-bottom: 12px; }
