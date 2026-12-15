@@ -1,5 +1,20 @@
 # @typfolio/dev-tools
 
+## 0.9.0
+
+### Minor Changes
+
+- 84db977: The tags panel has a Readers view: each page as two PDF viewers present it to a screen reader, Firefox's viewer (pdf.js) and Chrome's in its tagged mode. A screen reader reads the tree a viewer builds from the tags, not the tags, and each viewer builds its own. For each viewer the view lists that tree with the role of each node, shows every table as a grid with each cell's role and the header cells the viewer attaches to it, and notes what stands out, such as headers a viewer does not read or text read under another tag. The selected tag is marked in both. The view is off until the toolbar's "Readers" button is pressed.
+
+  Both are models of a viewer, not readings of a browser, checked in the browser tests against Firefox 157 and Chrome 158. Chrome's is the mode behind its `PdfTags` flag, off by default; Chrome's default mode does not read the tags. The package README lists what the models leave out.
+
+  `pdfjs` as given to the panel may carry pdf.js's `OPS`, as the `pdfjs-dist` module does: the Readers view reads what a page draws with it. The structure `inspectPdf` and `readStructure` return has `rowSpan` and `colSpan` on a cell that covers more than one row or column. `dist/panel.js` grows by about 12 kB gzipped.
+
+### Patch Changes
+
+- ea359b5: The rows of the tags panel are 24px tall, and the button that opens or closes a tag is 24px square, up from 22px and 18px. That is the smallest pointer target WCAG 2.5.8 accepts, and what Lighthouse checks for.
+- 1432994: The tags panel picks the standard veraPDF validates against from its own list instead of the browser's select: what the file declares, with a line on what that means, then the standards under PDF/UA, PDF/A and WTPDF. The arrow keys, Home, End and first letters move through it, and Escape closes the list without closing the panel. `dist/panel.js` now bundles Ark UI for it; `THIRD_PARTY_NOTICES.md` lists what that brings.
+
 ## 0.8.0
 
 ### Patch Changes
