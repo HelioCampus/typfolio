@@ -4,7 +4,7 @@
 
 <!-- Video slot: 15 seconds, captions burned in. Drop a PDF on /validate, veraPDF's verdict appears; then /inspect, a header row taken away, the warning appears. Upload the mp4 in a pull request comment and paste the user-attachments URL here on its own line; GitHub renders it as a player. -->
 
-[Try it in your browser](https://typfolio.kerematam.com/) · [Validate a PDF](https://typfolio.kerematam.com/validate) · [See a document's tags](https://typfolio.kerematam.com/inspect) · [Documentation](#documentation)
+[Try it in your browser](https://typfolio.kerematam.com/) · [Validate a PDF with veraPDF](https://typfolio.kerematam.com/validate) · [See a document's tags](https://typfolio.kerematam.com/inspect) · [Documentation](#documentation)
 
 ## Two ways in
 
