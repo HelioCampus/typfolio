@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300" role="img" aria-labelledby="t d">
+  <title id="t">From a JSON Schema to a PDF/UA-1 document with Typst WASM</title>
+  <desc id="d">A card with a JSON Schema and a few lines of sample data, an arrow labelled Typst WASM, and a PDF page whose heading, table and figure carry tags, labelled PDF/UA-1.</desc>
+  <style>text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.pop { transform-box: fill-box; transform-origin: center; }
+.s-arrow { stroke-dasharray: 60; }
+@keyframes k-s-label { 0.000% { opacity: 1; } 1.250% { opacity: 0; } 1.667% { opacity: 0; } 3.333% { opacity: 1; } 100.000% { opacity: 1; } }
+.s-label { animation: k-s-label 24s ease-out infinite; }
+@keyframes k-s-l1 { 0.000% { opacity: 1; transform: translateY(0); } 1.250% { opacity: 0; transform: translateY(6px); } 3.333% { opacity: 0; transform: translateY(6px); } 4.667% { opacity: 1; transform: translateY(0); } 100.000% { opacity: 1; transform: translateY(0); } }
+.s-l1 { animation: k-s-l1 24s ease-out infinite; }
+@keyframes k-s-l2 { 0.000% { opacity: 1; transform: translateY(0); } 1.250% { opacity: 0; transform: translateY(6px); } 4.333% { opacity: 0; transform: translateY(6px); } 5.667% { opacity: 1; transform: translateY(0); } 100.000% { opacity: 1; transform: translateY(0); } }
+.s-l2 { animation: k-s-l2 24s ease-out infinite; }
+@keyframes k-s-l3 { 0.000% { opacity: 1; transform: translateY(0); } 1.250% { opacity: 0; transform: translateY(6px); } 5.333% { opacity: 0; transform: translateY(6px); } 6.667% { opacity: 1; transform: translateY(0); } 100.000% { opacity: 1; transform: translateY(0); } }
+.s-l3 { animation: k-s-l3 24s ease-out infinite; }
+@keyframes k-s-l4 { 0.000% { opacity: 1; transform: translateY(0); } 1.250% { opacity: 0; transform: translateY(6px); } 6.333% { opacity: 0; transform: translateY(6px); } 7.667% { opacity: 1; transform: translateY(0); } 100.000% { opacity: 1; transform: translateY(0); } }
+.s-l4 { animation: k-s-l4 24s ease-out infinite; }
+@keyframes k-s-l5 { 0.000% { opacity: 1; transform: translateY(0); } 1.250% { opacity: 0; transform: translateY(6px); } 7.333% { opacity: 0; transform: translateY(6px); } 8.667% { opacity: 1; transform: translateY(0); } 100.000% { opacity: 1; transform: translateY(0); } }
+.s-l5 { animation: k-s-l5 24s ease-out infinite; }
+@keyframes k-s-arrow { 0.000% { stroke-dashoffset: 0; } 1.250% { stroke-dashoffset: 60; } 9.667% { stroke-dashoffset: 60; } 12.000% { stroke-dashoffset: 0; } 100.000% { stroke-dashoffset: 0; } }
+.s-arrow { animation: k-s-arrow 24s ease-out infinite; }
+@keyframes k-s-head { 0.000% { opacity: 1; } 1.250% { opacity: 0; } 11.333% { opacity: 0; } 12.333% { opacity: 1; } 100.000% { opacity: 1; } }
+.s-head { animation: k-s-head 24s ease-out infinite; }
+@keyframes k-s-typst { 0.000% { opacity: 1; } 1.250% { opacity: 0; } 12.000% { opacity: 0; } 13.333% { opacity: 1; } 100.000% { opacity: 1; } }
+.s-typst { animation: k-s-typst 24s ease-out infinite; }
+@keyframes k-s-page { 0.000% { opacity: 1; transform: translateY(0); } 1.250% { opacity: 0; transform: translateY(6px); } 12.333% { opacity: 0; transform: translateY(6px); } 14.333% { opacity: 1; transform: translateY(0); } 100.000% { opacity: 1; transform: translateY(0); } }
+.s-page { animation: k-s-page 24s ease-out infinite; }
+@keyframes k-s-h1 { 0.000% { opacity: 1; transform: translateY(0); } 1.250% { opacity: 0; transform: translateY(6px); } 15.000% { opacity: 0; transform: translateY(6px); } 16.667% { opacity: 1; transform: translateY(0); } 100.000% { opacity: 1; transform: translateY(0); } }
+.s-h1 { animation: k-s-h1 24s ease-out infinite; }
+@keyframes k-s-p1 { 0.000% { opacity: 1; transform: scale(1); } 1.250% { opacity: 0; transform: scale(0.5); } 16.333% { opacity: 0; transform: scale(0.5); } 17.267% { opacity: 1; transform: scale(1.12); } 17.667% { opacity: 1; transform: scale(1); } 100.000% { opacity: 1; transform: scale(1); } }
+.s-p1 { animation: k-s-p1 24s ease-out infinite; }
+@keyframes k-s-table { 0.000% { opacity: 1; transform: translateY(0); } 1.250% { opacity: 0; transform: translateY(6px); } 17.667% { opacity: 0; transform: translateY(6px); } 19.333% { opacity: 1; transform: translateY(0); } 100.000% { opacity: 1; transform: translateY(0); } }
+.s-table { animation: k-s-table 24s ease-out infinite; }
+@keyframes k-s-p2 { 0.000% { opacity: 1; transform: scale(1); } 1.250% { opacity: 0; transform: scale(0.5); } 19.000% { opacity: 0; transform: scale(0.5); } 19.933% { opacity: 1; transform: scale(1.12); } 20.333% { opacity: 1; transform: scale(1); } 100.000% { opacity: 1; transform: scale(1); } }
+.s-p2 { animation: k-s-p2 24s ease-out infinite; }
+@keyframes k-s-fig { 0.000% { opacity: 1; transform: translateY(0); } 1.250% { opacity: 0; transform: translateY(6px); } 20.333% { opacity: 0; transform: translateY(6px); } 22.000% { opacity: 1; transform: translateY(0); } 100.000% { opacity: 1; transform: translateY(0); } }
+.s-fig { animation: k-s-fig 24s ease-out infinite; }
+@keyframes k-s-p3 { 0.000% { opacity: 1; transform: scale(1); } 1.250% { opacity: 0; transform: scale(0.5); } 21.667% { opacity: 0; transform: scale(0.5); } 22.600% { opacity: 1; transform: scale(1.12); } 23.000% { opacity: 1; transform: scale(1); } 100.000% { opacity: 1; transform: scale(1); } }
+.s-p3 { animation: k-s-p3 24s ease-out infinite; }
+@keyframes k-s-ua { 0.000% { opacity: 1; transform: scale(1); } 1.250% { opacity: 0; transform: scale(0.5); } 24.333% { opacity: 0; transform: scale(0.5); } 25.733% { opacity: 1; transform: scale(1.12); } 26.333% { opacity: 1; transform: scale(1); } 100.000% { opacity: 1; transform: scale(1); } }
+.s-ua { animation: k-s-ua 24s ease-out infinite; }
+.focus { opacity: 0; }
+@keyframes k-focus { 0.000% { opacity: 0; } 1.250% { opacity: 1; } 32.083% { opacity: 1; } 33.333% { opacity: 0; } 100.000% { opacity: 0; } }
+.focus { animation: k-focus 24s linear infinite; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }</style>
+  <defs><radialGradient id="fglow" cx="50%" cy="50%" r="72%"><stop offset="0" stop-color="#c4a35a" stop-opacity="0.34"/><stop offset="1" stop-color="#c4a35a" stop-opacity="0.16"/></radialGradient></defs>
+  <rect class="focus" x="3" y="3" width="394" height="294" rx="16" fill="url(#fglow)"/>
+  <rect class="focus" x="6" y="6" width="388" height="288" rx="16" fill="none" stroke="#c4a35a" stroke-width="10" stroke-opacity="0.18"/>
+  <rect class="focus" x="3" y="3" width="394" height="294" rx="16" fill="none" stroke="#c4a35a" stroke-width="3"/>
+  <rect x="10" y="72" width="158" height="156" rx="10" fill="#12121a" stroke="#2a2a38" stroke-width="1.5"/>
+  <text class="s-label" x="89" y="98" font-size="12" font-weight="700" text-anchor="middle" fill="#e8e3da"><tspan class="mono" font-size="15" fill="#c4a35a">{</tspan> JSON Schema <tspan class="mono" font-size="15" fill="#c4a35a">}</tspan></text>
+  <line x1="20" y1="108" x2="158" y2="108" stroke="#2a2a38" stroke-width="1"/>
+  <text class="s-l1 mono" x="20" y="128" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"><tspan fill="#9c968c">title:</tspan><tspan x="62" fill="#c4a35a">"Annual report"</tspan></text>
+  <text class="s-l2 mono" x="20" y="148" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"><tspan fill="#9c968c">year:</tspan><tspan x="62" fill="#e8e3da">2026</tspan></text>
+  <text class="s-l3 mono" x="20" y="168" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"><tspan fill="#9c968c">rows:</tspan><tspan x="62" fill="#e8e3da">[ 12 × 3 ]</tspan></text>
+  <text class="s-l4 mono" x="20" y="188" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"><tspan fill="#9c968c">figure:</tspan><tspan x="62" fill="#c4a35a">"trend.svg"</tspan></text>
+  <text class="s-l5 mono" x="20" y="208" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"><tspan fill="#9c968c">alt:</tspan><tspan x="62" fill="#c4a35a">"Revenue rises"</tspan></text>
+  <path class="s-arrow" d="M180,150 H226" fill="none" stroke="#c4a35a" stroke-width="2.5" stroke-linecap="round"/>
+  <path class="s-head" d="M219,142 L228,150 L219,158" fill="none" stroke="#c4a35a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text class="s-typst" x="203" y="120" font-size="9.5" font-weight="700" text-anchor="middle" fill="#c4a35a">Typst<tspan x="203" dy="12">WASM</tspan></text>
+  <g transform="translate(20 0)">
+  <g class="s-page pop">
+    <path d="M220,38 H330 L352,60 V270 H220 Z" fill="#15151e" stroke="#2a2a38" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M330,38 V60 H352 Z" fill="#23232f" stroke="#2a2a38" stroke-width="1.5" stroke-linejoin="round"/>
+    <rect x="226" y="48" width="34" height="16" rx="3" fill="none" stroke="#c4a35a" stroke-width="1.5"/>
+    <text x="243" y="60" font-size="10" font-weight="700" text-anchor="middle" fill="#c4a35a">PDF</text>
+  </g>
+  <g class="s-h1">
+    <rect x="226" y="78" width="88" height="8" rx="2" fill="#e8e3da"/>
+    <rect x="226" y="94" width="112" height="4" rx="2" fill="#3a3a4a"/>
+    <rect x="226" y="104" width="96" height="4" rx="2" fill="#3a3a4a"/>
+  </g>
+  <g class="s-p1 pop"><rect x="324" y="72" width="30" height="18" rx="9" fill="#c4a35a"/><text x="339" y="85" font-size="10" font-weight="700" text-anchor="middle" fill="#0b0b12">H1</text></g>
+  <g class="s-table">
+    <rect x="226" y="120" width="112" height="14" rx="2" fill="#c4a35a" fill-opacity="0.85"/>
+    <rect x="226" y="138" width="36" height="12" rx="2" fill="none" stroke="#2a2a38" stroke-width="1"/>
+    <rect x="264" y="138" width="36" height="12" rx="2" fill="none" stroke="#2a2a38" stroke-width="1"/>
+    <rect x="302" y="138" width="36" height="12" rx="2" fill="none" stroke="#2a2a38" stroke-width="1"/>
+    <rect x="226" y="154" width="36" height="12" rx="2" fill="none" stroke="#2a2a38" stroke-width="1"/>
+    <rect x="264" y="154" width="36" height="12" rx="2" fill="none" stroke="#2a2a38" stroke-width="1"/>
+    <rect x="302" y="154" width="36" height="12" rx="2" fill="none" stroke="#2a2a38" stroke-width="1"/>
+  </g>
+  <g class="s-p2 pop"><rect x="318" y="114" width="48" height="18" rx="9" fill="#c4a35a"/><text x="342" y="127" font-size="10" font-weight="700" text-anchor="middle" fill="#0b0b12">Table</text></g>
+  <g class="s-fig">
+    <rect x="226" y="184" width="112" height="56" rx="4" fill="none" stroke="#2a2a38" stroke-width="1"/>
+    <polyline points="236,230 256,216 276,222 296,204 316,210 330,194" fill="none" stroke="#c4a35a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g class="s-p3 pop"><rect x="312" y="178" width="54" height="18" rx="9" fill="#c4a35a"/><text x="339" y="191" font-size="10" font-weight="700" text-anchor="middle" fill="#0b0b12">Figure</text></g>
+  <g class="s-ua pop"><rect x="236" y="254" width="96" height="26" rx="13" fill="#c4a35a"/><path d="M248,267 L253,272 L262,261" fill="none" stroke="#0b0b12" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><text x="298" y="271.5" font-size="12" font-weight="700" text-anchor="middle" fill="#0b0b12">PDF/UA-1</text></g>
+  </g>
+  <rect class="focus" x="3" y="3" width="394" height="294" rx="16" fill="#c4a35a" fill-opacity="0.05"/>
+</svg>
