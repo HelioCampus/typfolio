@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300" role="img" aria-labelledby="t d">
+  <title id="t">Following a PDF tag by tag</title>
+  <desc id="d">A tag tree sheet behind a tilted PDF page. H1, Table and Figure light up in the tree one after another while the matching heading, table and figure glow on the page.</desc>
+  <style>text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
+.s-h1 { opacity: 1; } .s-table, .s-fig { opacity: 0; }
+@keyframes k-s-h1 { 0.000% { opacity: 1; } 33.333% { opacity: 1; } 34.583% { opacity: 0; } 35.833% { opacity: 1; } 45.000% { opacity: 1; } 46.250% { opacity: 0; } 66.667% { opacity: 0; } 67.917% { opacity: 1; } 100.000% { opacity: 1; } }
+.s-h1 { animation: k-s-h1 24s linear infinite; }
+@keyframes k-s-table { 0.000% { opacity: 0; } 45.833% { opacity: 0; } 47.083% { opacity: 1; } 55.417% { opacity: 1; } 56.667% { opacity: 0; } 100.000% { opacity: 0; } }
+.s-table { animation: k-s-table 24s linear infinite; }
+@keyframes k-s-fig { 0.000% { opacity: 0; } 56.250% { opacity: 0; } 57.500% { opacity: 1; } 65.833% { opacity: 1; } 67.083% { opacity: 0; } 100.000% { opacity: 0; } }
+.s-fig { animation: k-s-fig 24s linear infinite; }
+.focus { opacity: 0; }
+@keyframes k-focus { 0.000% { opacity: 0; } 33.333% { opacity: 0; } 34.583% { opacity: 1; } 65.417% { opacity: 1; } 66.667% { opacity: 0; } 100.000% { opacity: 0; } }
+.focus { animation: k-focus 24s linear infinite; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }</style>
+  <defs><radialGradient id="fglow" cx="50%" cy="50%" r="72%"><stop offset="0" stop-color="#c4a35a" stop-opacity="0.34"/><stop offset="1" stop-color="#c4a35a" stop-opacity="0.16"/></radialGradient></defs>
+  <rect class="focus" x="3" y="3" width="394" height="294" rx="16" fill="url(#fglow)"/>
+  <rect class="focus" x="6" y="6" width="388" height="288" rx="16" fill="none" stroke="#c4a35a" stroke-width="10" stroke-opacity="0.18"/>
+  <rect class="focus" x="3" y="3" width="394" height="294" rx="16" fill="none" stroke="#c4a35a" stroke-width="3"/>
+  <defs><filter id="sh" x="-10%" y="-10%" width="125%" height="125%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.55"/></filter></defs>
+  <rect x="14" y="22" width="196" height="236" rx="10" fill="#12121a" stroke="#2a2a38" stroke-width="1.5"/>
+  <text x="26" y="45" font-size="9" font-weight="700" letter-spacing="1.6" fill="#9c968c">STRUCTURE TREE</text>
+  <line x1="24" y1="54" x2="172" y2="54" stroke="#2a2a38" stroke-width="1"/>
+  <path d="M32,78 V222 M32,92 H38 M32,118 H38 M32,196 H38 M32,222 H38 M50,130 V170 M50,144 H56 M50,170 H56" fill="none" stroke="#2a2a38" stroke-width="1.5" stroke-linecap="round"/>
+  <text x="26" y="70" font-size="12" font-weight="700" fill="#e8e3da">Document</text>
+  <text x="44" y="96" font-size="12" font-weight="700" fill="#e8e3da">H1<tspan dx="8" font-size="11" font-weight="400" fill="#9c968c">Annual report</tspan></text>
+  <g class="s-h1"><rect x="22" y="82" width="150" height="20" rx="5" fill="#c4a35a" fill-opacity="0.22" stroke="#c4a35a" stroke-width="1"/><text x="44" y="96" font-size="12" font-weight="700" fill="#c4a35a">H1</text></g>
+  <text x="44" y="122" font-size="12" font-weight="700" fill="#e8e3da">Table</text>
+  <g class="s-table"><rect x="22" y="108" width="150" height="20" rx="5" fill="#c4a35a" fill-opacity="0.22" stroke="#c4a35a" stroke-width="1"/><text x="44" y="122" font-size="12" font-weight="700" fill="#c4a35a">Table</text></g>
+  <text x="62" y="148" font-size="12" font-weight="700" fill="#e8e3da">TH<tspan dx="8" font-size="11" font-weight="400" fill="#9c968c">Region</tspan></text>
+  <text x="62" y="174" font-size="12" font-weight="700" fill="#e8e3da">TD<tspan dx="8" font-size="11" font-weight="400" fill="#9c968c">12.4 %</tspan></text>
+  <text x="44" y="200" font-size="12" font-weight="700" fill="#e8e3da">Figure<tspan dx="8" font-size="11" font-weight="400" fill="#9c968c">Revenue rises</tspan></text>
+  <g class="s-fig"><rect x="22" y="186" width="150" height="20" rx="5" fill="#c4a35a" fill-opacity="0.22" stroke="#c4a35a" stroke-width="1"/><text x="44" y="200" font-size="12" font-weight="700" fill="#c4a35a">Figure</text></g>
+  <text x="44" y="226" font-size="12" font-weight="700" fill="#e8e3da">P<tspan dx="8" font-size="11" font-weight="400" fill="#9c968c">Totals for 2026</tspan></text>
+  <g filter="url(#sh)" transform="rotate(3 274 166)">
+    <path d="M184,46 H344 L364,66 V286 H184 Z" fill="#17171f" stroke="#2a2a38" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M344,46 V66 H364 Z" fill="#23232f" stroke="#2a2a38" stroke-width="1.5" stroke-linejoin="round"/>
+    <rect x="194" y="56" width="34" height="16" rx="3" fill="none" stroke="#c4a35a" stroke-width="1.5"/>
+    <text x="211" y="68" font-size="10" font-weight="700" text-anchor="middle" fill="#c4a35a">PDF</text>
+    <rect x="196" y="84" width="104" height="10" rx="2" fill="#e8e3da"/>
+    <rect x="196" y="104" width="150" height="4" rx="2" fill="#3a3a4a"/>
+    <rect x="196" y="114" width="130" height="4" rx="2" fill="#3a3a4a"/>
+    <rect x="196" y="132" width="156" height="14" rx="2" fill="#c4a35a" fill-opacity="0.85"/>
+    <rect x="196" y="150" width="50" height="12" rx="2" fill="none" stroke="#2a2a38" stroke-width="1"/>
+    <rect x="249" y="150" width="50" height="12" rx="2" fill="none" stroke="#2a2a38" stroke-width="1"/>
+    <rect x="302" y="150" width="50" height="12" rx="2" fill="none" stroke="#2a2a38" stroke-width="1"/>
+    <rect x="196" y="166" width="50" height="12" rx="2" fill="none" stroke="#2a2a38" stroke-width="1"/>
+    <rect x="249" y="166" width="50" height="12" rx="2" fill="none" stroke="#2a2a38" stroke-width="1"/>
+    <rect x="302" y="166" width="50" height="12" rx="2" fill="none" stroke="#2a2a38" stroke-width="1"/>
+    <rect x="196" y="196" width="156" height="60" rx="4" fill="none" stroke="#2a2a38" stroke-width="1"/>
+    <polyline points="208,244 232,226 256,234 280,214 304,222 340,204" fill="none" stroke="#c4a35a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <g class="s-h1"><rect x="190" y="76" width="122" height="24" rx="5" fill="none" stroke="#c4a35a" stroke-width="6" stroke-opacity="0.25"/><rect x="190" y="76" width="122" height="24" rx="5" fill="#c4a35a" fill-opacity="0.12" stroke="#c4a35a" stroke-width="2"/><rect x="196" y="84" width="104" height="10" rx="2" fill="#c4a35a"/></g>
+    <g class="s-table"><rect x="190" y="126" width="168" height="58" rx="5" fill="none" stroke="#c4a35a" stroke-width="6" stroke-opacity="0.25"/><rect x="190" y="126" width="168" height="58" rx="5" fill="#c4a35a" fill-opacity="0.12" stroke="#c4a35a" stroke-width="2"/></g>
+    <g class="s-fig"><rect x="190" y="190" width="168" height="72" rx="5" fill="none" stroke="#c4a35a" stroke-width="6" stroke-opacity="0.25"/><rect x="190" y="190" width="168" height="72" rx="5" fill="#c4a35a" fill-opacity="0.12" stroke="#c4a35a" stroke-width="2"/></g>
+  </g>
+  <rect class="focus" x="3" y="3" width="394" height="294" rx="16" fill="#c4a35a" fill-opacity="0.05"/>
+</svg>
