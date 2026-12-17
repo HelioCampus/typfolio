@@ -12,6 +12,7 @@
 <tr>
 <td width="33%" align="center" valign="top">
 <h3>Create</h3>
+<hr>
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/media/schema-to-pdf-static-dark.svg">
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/schema-to-pdf-static-light.svg">
@@ -20,11 +21,12 @@
 </picture>
 <br><sub>A JSON Schema in, a PDF/UA-1 document out, through Typst WASM.</sub>
 <p><a href="https://typfolio.kerematam.com/#demos">Live demo</a><br><a href="#create-a-tagged-pdf">Jump to Create ↓</a></p>
-<hr>
 <p><code>@typfolio/core</code><br><code>@typfolio/typst-wasm</code><br><code>@typfolio/react</code></p>
+<br>
 </td>
 <td width="33%" align="center" valign="top">
 <h3>Inspect</h3>
+<hr>
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/media/inspect-tags-static-dark.svg">
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/inspect-tags-static-light.svg">
@@ -33,11 +35,12 @@
 </picture>
 <br><sub>The tags panel: follow a PDF tag by tag.</sub>
 <p><a href="https://typfolio.kerematam.com/inspect">Live demo</a><br><a href="#inspect-the-tags">Jump to Inspect ↓</a></p>
-<hr>
 <p><code>@typfolio/dev-tools</code></p>
+<br>
 </td>
 <td width="33%" align="center" valign="top">
 <h3>Verify</h3>
+<hr>
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/media/browser-pdf-static-dark.svg">
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/browser-pdf-static-light.svg">
@@ -46,8 +49,8 @@
 </picture>
 <br><sub>Made and checked in the browser, nothing uploaded.</sub>
 <p><a href="https://typfolio.kerematam.com/validate">Live demo</a><br><a href="#verify-with-verapdf">Jump to Verify ↓</a></p>
-<hr>
 <p><code>@typfolio/verapdf-wasm</code><br><code>@typfolio/dev-tools</code></p>
+<br>
 </td>
 </tr>
 </table>
